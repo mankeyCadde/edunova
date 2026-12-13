@@ -1,0 +1,3 @@
+# Production server (Phase 15): the app requirements plus a WSGI server. See README "Production".
+-r requirements.txt
+gunicorn==27.0.1

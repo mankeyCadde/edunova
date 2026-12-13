@@ -21,7 +21,7 @@
     <main class="dash-content">
       <div class="page-heading">
         <div>
-          <h1><span data-i18n="dash.welcome">Welcome back</span>, Dr. Amina 👋</h1>
+          <h1 id="welcomeTitle"><span data-i18n="dash.welcome">Welcome back</span>, Dr. Amina 👋</h1>
           <p>Here's how your courses are performing this month.</p>
         </div>
         <div class="d-flex gap-2">
@@ -31,10 +31,10 @@
       </div>
 
       <div class="row g-4 mb-4">
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-primary"><i class="bi bi-collection-play"></i></span><div><div class="stat-label">Total courses</div><div class="stat-value">8</div><span class="small text-muted">6 published · 2 drafts</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-success"><i class="bi bi-people"></i></span><div><div class="stat-label">Total students</div><div class="stat-value">12,480</div><span class="trend up"><i class="bi bi-arrow-up-short"></i>8.4% this month</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-warning"><i class="bi bi-star"></i></span><div><div class="stat-label">Average rating</div><div class="stat-value">4.86</div><span class="small text-muted">from 6,290 reviews</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-navy"><i class="bi bi-check2-circle"></i></span><div><div class="stat-label">Completion rate</div><div class="stat-value">72%</div><span class="trend up"><i class="bi bi-arrow-up-short"></i>3.1 pts vs last month</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-primary"><i class="bi bi-collection-play"></i></span><div><div class="stat-label">Total courses</div><div class="stat-value" id="statCourses">8</div><span class="small text-muted" id="statCoursesSub">6 published · 2 drafts</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-success"><i class="bi bi-people"></i></span><div><div class="stat-label">Total students</div><div class="stat-value" id="statStudents">12,480</div><span class="trend up" id="statStudentsSub"><i class="bi bi-arrow-up-short"></i>8.4% this month</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-warning"><i class="bi bi-star"></i></span><div><div class="stat-label">Average rating</div><div class="stat-value" id="statRating">4.86</div><span class="small text-muted" id="statRatingSub">from 6,290 reviews</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-navy"><i class="bi bi-check2-circle"></i></span><div><div class="stat-label">Completion rate</div><div class="stat-value" id="statCompletion">72%</div><span class="trend up" id="statCompletionSub"><i class="bi bi-arrow-up-short"></i>3.1 pts vs last month</span></div></div></div>
       </div>
 
       <div class="row g-4 mb-4">
@@ -51,10 +51,10 @@
           <section class="el-card h-100">
             <div class="el-card-header"><h5>Needs your attention</h5></div>
             <div class="el-card-body pt-3">
-              <a href="assignments.html" class="list-row"><span class="icon-box sm tone-warning"><i class="bi bi-clipboard-check"></i></span><div class="flex-grow-1"><div class="title">3 submissions to grade</div><div class="sub">Oldest: 8 days ago</div></div><i class="bi bi-chevron-right text-muted"></i></a>
-              <a href="#" class="list-row"><span class="icon-box sm tone-primary"><i class="bi bi-chat-dots"></i></span><div class="flex-grow-1"><div class="title">5 unanswered questions</div><div class="sub">In Q&amp;A discussions</div></div><i class="bi bi-chevron-right text-muted"></i></a>
-              <a href="courses.html" class="list-row"><span class="icon-box sm tone-danger"><i class="bi bi-hourglass-split"></i></span><div class="flex-grow-1"><div class="title">1 course awaiting approval</div><div class="sub">SQL &amp; Database Design (update)</div></div><i class="bi bi-chevron-right text-muted"></i></a>
-              <a href="students.html" class="list-row"><span class="icon-box sm tone-muted"><i class="bi bi-person-exclamation"></i></span><div class="flex-grow-1"><div class="title">14 inactive students</div><div class="sub">No activity for 7+ days</div></div><i class="bi bi-chevron-right text-muted"></i></a>
+              <a href="assignments.html" class="list-row" id="gradeAttention"><span class="icon-box sm tone-warning"><i class="bi bi-clipboard-check"></i></span><div class="flex-grow-1"><div class="title">3 submissions to grade</div><div class="sub">Oldest: 8 days ago</div></div><i class="bi bi-chevron-right text-muted"></i></a>
+              <a href="#" class="list-row" id="qaAttention"><span class="icon-box sm tone-primary"><i class="bi bi-chat-dots"></i></span><div class="flex-grow-1"><div class="title">5 unanswered questions</div><div class="sub">In Q&amp;A discussions</div></div><i class="bi bi-chevron-right text-muted"></i></a>
+              <a href="courses.html" class="list-row" id="approvalAttention"><span class="icon-box sm tone-danger"><i class="bi bi-hourglass-split"></i></span><div class="flex-grow-1"><div class="title">1 course awaiting approval</div><div class="sub">SQL &amp; Database Design (update)</div></div><i class="bi bi-chevron-right text-muted"></i></a>
+              <a href="students.html" class="list-row" id="inactiveAttention"><span class="icon-box sm tone-muted"><i class="bi bi-person-exclamation"></i></span><div class="flex-grow-1"><div class="title">14 inactive students</div><div class="sub">No activity for 7+ days</div></div><i class="bi bi-chevron-right text-muted"></i></a>
             </div>
           </section>
         </div>

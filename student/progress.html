@@ -7,7 +7,7 @@
   <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('el-theme') || 'light');</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Great+Vibes&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="../css/style.css" rel="stylesheet">
@@ -29,10 +29,10 @@
       </div>
 
       <div class="row g-4 mb-4">
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-primary"><i class="bi bi-bar-chart-steps"></i></span><div><div class="stat-label">Overall progress</div><div class="stat-value">52%</div><span class="small text-muted">across 6 courses</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-success"><i class="bi bi-check2-all"></i></span><div><div class="stat-label">Lessons completed</div><div class="stat-value">214</div><span class="trend up"><i class="bi bi-arrow-up-short"></i>18 this week</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-warning"><i class="bi bi-patch-question"></i></span><div><div class="stat-label">Quizzes passed</div><div class="stat-value">17/19</div><span class="small text-muted">87% average score</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-navy"><i class="bi bi-award"></i></span><div><div class="stat-label">Certificates</div><div class="stat-value">2</div><span class="small text-muted">1 more at 68% → 100%</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-primary"><i class="bi bi-bar-chart-steps"></i></span><div><div class="stat-label">Overall progress</div><div class="stat-value" id="statOverall">52%</div><span class="small text-muted" id="statOverallSub">across 6 courses</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-success"><i class="bi bi-check2-all"></i></span><div><div class="stat-label">Lessons completed</div><div class="stat-value" id="statLessons">214</div><span class="trend up" id="statLessonsSub"><i class="bi bi-arrow-up-short"></i>18 this week</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-warning"><i class="bi bi-patch-question"></i></span><div><div class="stat-label">Quizzes passed</div><div class="stat-value" id="statQuizzes">17/19</div><span class="small text-muted" id="statQuizzesSub">87% average score</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-navy"><i class="bi bi-award"></i></span><div><div class="stat-label">Certificates</div><div class="stat-value" id="statCertificates">2</div><span class="small text-muted" id="statCertificatesSub">1 more at 68% → 100%</span></div></div></div>
       </div>
 
       <div class="row g-4 mb-4">
@@ -45,7 +45,7 @@
         <div class="col-xl-4">
           <section class="el-card h-100">
             <div class="el-card-header"><h5>Achievements</h5></div>
-            <div class="el-card-body">
+            <div class="el-card-body" id="achievementList">
               <div class="list-row"><span class="icon-box sm tone-warning"><i class="bi bi-fire"></i></span><div><div class="title">7-day streak</div><div class="sub">Studied every day this week</div></div></div>
               <div class="list-row"><span class="icon-box sm tone-success"><i class="bi bi-bullseye"></i></span><div><div class="title">Perfect score</div><div class="sub">100% on HTML Fundamentals Quiz</div></div></div>
               <div class="list-row"><span class="icon-box sm tone-primary"><i class="bi bi-rocket-takeoff"></i></span><div><div class="title">Fast learner</div><div class="sub">Finished a course in under 3 weeks</div></div></div>
@@ -75,7 +75,7 @@
 
   <!-- Certificate preview modal -->
   <div class="modal fade" id="certModal" tabindex="-1" aria-labelledby="certModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+    <div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content">
       <div class="modal-header"><h5 class="modal-title" id="certModalTitle">Certificate preview</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body p-4" id="certPreview"></div>
       <div class="modal-footer">
@@ -86,6 +86,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../js/qrcode.js"></script>
   <script src="../js/data.js"></script>
   <script src="../js/i18n.js"></script>
   <script src="../js/main.js"></script>

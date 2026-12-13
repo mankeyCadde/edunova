@@ -1,0 +1,18 @@
+# systemd unit for the EduNova app server (Phase 15). Copy to /etc/systemd/system/edunova.service,
+# adjust paths and the user, then: systemctl daemon-reload && systemctl enable --now edunova
+[Unit]
+Description=EduNova LMS (gunicorn)
+After=network.target
+
+[Service]
+User=edunova
+Group=edunova
+WorkingDirectory=/srv/edunova/backend
+EnvironmentFile=/srv/edunova/backend/.env
+# 3 workers suit a small server; with more than one worker the cache must be shared (DJANGO_CACHE_BACKEND, U17).
+ExecStart=/srv/edunova/backend/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3 --timeout 120 --access-logfile - --error-logfile -
+Restart=on-failure
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

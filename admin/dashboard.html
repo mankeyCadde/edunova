@@ -31,10 +31,10 @@
       </div>
 
       <div class="row g-4 mb-4">
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-primary"><i class="bi bi-people"></i></span><div><div class="stat-label">Total users</div><div class="stat-value">25,840</div><span class="trend up"><i class="bi bi-arrow-up-short"></i>612 this week</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-success"><i class="bi bi-mortarboard"></i></span><div><div class="stat-label">Students</div><div class="stat-value">25,742</div><span class="trend up"><i class="bi bi-arrow-up-short"></i>2.4% vs last month</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-warning"><i class="bi bi-easel"></i></span><div><div class="stat-label">Instructors</div><div class="stat-value">85</div><span class="small text-muted">3 awaiting approval</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-navy"><i class="bi bi-collection-play"></i></span><div><div class="stat-label">Courses</div><div class="stat-value">220</div><span class="small text-muted">3 pending review</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-primary"><i class="bi bi-people"></i></span><div><div class="stat-label">Total users</div><div class="stat-value" id="statUsers">25,840</div><span class="trend up" id="statUsersNote"><i class="bi bi-arrow-up-short"></i>612 this week</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-success"><i class="bi bi-mortarboard"></i></span><div><div class="stat-label">Students</div><div class="stat-value" id="statStudents">25,742</div><span class="trend up" id="statStudentsNote"><i class="bi bi-arrow-up-short"></i>2.4% vs last month</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-warning"><i class="bi bi-easel"></i></span><div><div class="stat-label">Instructors</div><div class="stat-value" id="statInstructors">85</div><span class="small text-muted" id="statInstructorsNote">3 awaiting approval</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-navy"><i class="bi bi-collection-play"></i></span><div><div class="stat-label">Courses</div><div class="stat-value" id="statCourses">220</div><span class="small text-muted" id="statCoursesNote">3 pending review</span></div></div></div>
       </div>
 
       <div class="row g-4 mb-4">
@@ -49,8 +49,8 @@
         </div>
         <div class="col-xl-4">
           <section class="el-card h-100">
-            <div class="el-card-header"><h5>System health</h5><span class="small text-muted">Updated 1 min ago</span></div>
-            <div class="el-card-body pt-3">
+            <div class="el-card-header"><h5>System health</h5><span class="small text-muted" id="healthUpdated">Updated 1 min ago</span></div>
+            <div class="el-card-body pt-3" id="healthList">
               <div class="list-row"><span class="icon-box sm tone-success"><i class="bi bi-server"></i></span><div class="flex-grow-1"><div class="title">API server</div><div class="sub">Response time 142 ms</div></div><span class="status-pill status-success">Operational</span></div>
               <div class="list-row"><span class="icon-box sm tone-success"><i class="bi bi-database"></i></span><div class="flex-grow-1"><div class="title">Database</div><div class="sub">Storage 61% used</div></div><span class="status-pill status-success">Operational</span></div>
               <div class="list-row"><span class="icon-box sm tone-warning"><i class="bi bi-camera-video"></i></span><div class="flex-grow-1"><div class="title">Video streaming</div><div class="sub">Higher latency in some regions</div></div><span class="status-pill status-warning">Degraded</span></div>

@@ -22,27 +22,27 @@
       <div class="quiz-shell">
         <nav aria-label="breadcrumb" class="mb-3"><ol class="breadcrumb">
           <li class="breadcrumb-item"><a href="dashboard.html">Dashboard</a></li>
-          <li class="breadcrumb-item"><a href="learning.html">Web Development Bootcamp</a></li>
-          <li class="breadcrumb-item active" aria-current="page">Module 3 Quiz</li>
+          <li class="breadcrumb-item"><a href="learning.html" id="bcCourse">Web Development Bootcamp</a></li>
+          <li class="breadcrumb-item active" aria-current="page" id="bcQuiz">Module 3 Quiz</li>
         </ol></nav>
 
         <!-- 1. Intro screen -->
         <section id="quizIntro" class="el-card el-card-body p-4 p-md-5">
           <span class="icon-box lg tone-primary mb-3"><i class="bi bi-patch-question"></i></span>
           <h1 class="h3 mb-2" id="quizTitle">CSS Layouts Quiz</h1>
-          <p class="text-muted mb-4">Module 3 · Complete Web Development Bootcamp</p>
+          <p class="text-muted mb-4" id="quizSubtitle">Module 3 · Complete Web Development Bootcamp</p>
           <div class="row g-3 mb-4">
             <div class="col-6 col-md-3"><div class="kpi-mini"><div class="v" id="infoQuestions">8</div><div class="l">Questions</div></div></div>
             <div class="col-6 col-md-3"><div class="kpi-mini"><div class="v" id="infoTime">10 min</div><div class="l">Time limit</div></div></div>
-            <div class="col-6 col-md-3"><div class="kpi-mini"><div class="v">70%</div><div class="l">Passing score</div></div></div>
-            <div class="col-6 col-md-3"><div class="kpi-mini"><div class="v">3</div><div class="l">Attempts left</div></div></div>
+            <div class="col-6 col-md-3"><div class="kpi-mini"><div class="v" id="infoPass">70%</div><div class="l">Passing score</div></div></div>
+            <div class="col-6 col-md-3"><div class="kpi-mini"><div class="v" id="infoAttempts">3</div><div class="l">Attempts left</div></div></div>
           </div>
-          <h2 class="h6">Instructions</h2>
+          <h2 class="h6" id="instructionsTitle">Instructions</h2>
           <ul class="text-muted mb-4" style="line-height:1.9">
             <li>Each question has exactly one correct answer.</li>
             <li>You can move between questions and change your answers before submitting.</li>
             <li>Use the <i class="bi bi-flag"></i> flag to mark questions you want to review.</li>
-            <li>The quiz is submitted automatically when the timer reaches zero.</li>
+            <li id="timerRule">The quiz is submitted automatically when the timer reaches zero.</li>
           </ul>
           <button class="btn btn-primary btn-lg" id="startQuiz"><i class="bi bi-play-fill me-1"></i>Start quiz</button>
         </section>
@@ -51,7 +51,7 @@
         <section id="quizRun" class="d-none">
           <div class="el-card el-card-body mb-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-              <div><h1 class="h5 mb-0">CSS Layouts Quiz</h1><span class="small text-muted" id="qCounter">Question 1 of 8</span></div>
+              <div><h1 class="h5 mb-0" id="runTitle">CSS Layouts Quiz</h1><span class="small text-muted" id="qCounter">Question 1 of 8</span></div>
               <span class="quiz-timer" id="timer" role="timer" aria-live="off"><i class="bi bi-stopwatch"></i><span id="timerText">10:00</span></span>
             </div>
             <div class="progress" role="progressbar" aria-label="Quiz progress" id="quizProgress"><div class="progress-bar" style="width:0"></div></div>
@@ -100,11 +100,11 @@
               </div>
               <div class="d-flex gap-2 justify-content-center flex-wrap">
                 <button class="btn btn-light" id="retakeQuiz"><i class="bi bi-arrow-repeat me-1"></i>Retake quiz</button>
-                <a href="learning.html" class="btn btn-primary">Continue course<i class="bi bi-arrow-right ms-1"></i></a>
+                <a href="learning.html" class="btn btn-primary" id="continueCourse">Continue course<i class="bi bi-arrow-right ms-1"></i></a>
               </div>
             </div>
           </div>
-          <h2 class="h5 mb-3">Review your answers</h2>
+          <h2 class="h5 mb-3" id="reviewTitle">Review your answers</h2>
           <div id="reviewList"></div>
         </section>
       </div>

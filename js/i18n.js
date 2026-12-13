@@ -19,9 +19,9 @@ LMS.i18n = {
     'side.dashboard': 'Dashboard', 'side.myCourses': 'My Courses', 'side.learn': 'Continue Learning', 'side.quizzes': 'Quizzes', 'side.assignments': 'Assignments',
     'side.progress': 'Progress & Certificates', 'side.bookmarks': 'Bookmarks', 'side.profile': 'Profile & Settings', 'side.browse': 'Browse Courses',
     'side.courses': 'Courses', 'side.createCourse': 'Create Course', 'side.students': 'Students', 'side.reviews': 'Assignments & Grades', 'side.announcements': 'Announcements', 'side.analytics': 'Analytics',
-    'side.users': 'Users', 'side.courseMgmt': 'Courses & Categories', 'side.reports': 'Reports', 'side.platformSettings': 'Platform Settings',
+    'side.users': 'Users', 'side.courseMgmt': 'Courses & Categories', 'side.reports': 'Reports', 'side.platformSettings': 'Platform Settings', 'side.auditLog': 'Audit log',
     'home.heroTitle1': 'Learn new skills,', 'home.heroTitle2': 'anytime, anywhere.',
-    'home.heroLead': 'Join thousands of students learning from expert instructors. Flexible courses, real projects, and certificates that move your career forward.',
+    'home.heroLead': 'Learn from expert instructors. Flexible courses, real projects, and certificates that move your career forward.',
     'home.explore': 'Explore Courses', 'home.featured': 'Featured Courses', 'home.categories': 'Popular Categories',
     'dash.welcome': 'Welcome back'
   },
@@ -34,9 +34,9 @@ LMS.i18n = {
     'side.dashboard': 'Guddiga', 'side.myCourses': 'Koorsooyinkayga', 'side.learn': 'Sii wad barashada', 'side.quizzes': 'Imtixaanno', 'side.assignments': 'Hawlo',
     'side.progress': 'Horumarka & Shahaadooyinka', 'side.bookmarks': 'Kaydsanaha', 'side.profile': 'Xogta & Dejinta', 'side.browse': 'Baadh koorsooyinka',
     'side.courses': 'Koorsooyinka', 'side.createCourse': 'Samee koorso', 'side.students': 'Ardayda', 'side.reviews': 'Hawlaha & Dhibcaha', 'side.announcements': 'Ogeysiisyo', 'side.analytics': 'Falanqayn',
-    'side.users': 'Isticmaalayaasha', 'side.courseMgmt': 'Koorsooyinka & Qaybaha', 'side.reports': 'Warbixinno', 'side.platformSettings': 'Dejinta Madasha',
+    'side.users': 'Isticmaalayaasha', 'side.courseMgmt': 'Koorsooyinka & Qaybaha', 'side.reports': 'Warbixinno', 'side.platformSettings': 'Dejinta Madasha', 'side.auditLog': 'Diiwaanka hawlaha',
     'home.heroTitle1': 'Baro xirfado cusub,', 'home.heroTitle2': 'wakhti kasta, meel kasta.',
-    'home.heroLead': 'Ku biir kumanaan arday oo ka baranaya macallimiin khibrad leh. Koorsooyin dabacsan, mashruucyo dhab ah, iyo shahaadooyin horumarinaya mustaqbalkaaga.',
+    'home.heroLead': 'Ka baro macallimiin khibrad leh. Koorsooyin dabacsan, mashruucyo dhab ah, iyo shahaadooyin horumarinaya mustaqbalkaaga.',
     'home.explore': 'Baadh Koorsooyinka', 'home.featured': 'Koorsooyinka La Doortay', 'home.categories': 'Qaybaha Caanka ah',
     'dash.welcome': 'Ku soo dhawoow'
   }

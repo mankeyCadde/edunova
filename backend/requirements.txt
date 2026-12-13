@@ -1,0 +1,25 @@
+# EduNova backend dependencies (full pinned tree).
+# Verified together on Python 3.14.10 on 2026-12-07. See BACKEND_PROGRESS.md §1.
+# Top-level: Django, djangorestframework, djangorestframework-camel-case, django-filter,
+#            drf-spectacular, pillow, argon2-cffi, python-dotenv
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.2.0
+asgiref==3.13.0
+attrs==26.1.0
+cffi==2.1.1
+Django==5.2.19
+django-filter==26.2
+djangorestframework==3.18.3
+djangorestframework-camel-case==1.4.2
+drf-spectacular==0.30.0
+inflection==0.6.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+pillow==13.0.0
+pycparser==3.12
+python-dotenv==1.2.4
+PyYAML==6.0.4
+referencing==0.37.0
+rpds-py==2026.9.1
+sqlparse==0.6.1
+uritemplate==4.2.0

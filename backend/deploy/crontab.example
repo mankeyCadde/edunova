@@ -1,0 +1,10 @@
+# Scheduled jobs (Phase 15). Install for the app user with `crontab -e`; adjust the path.
+# All times are server time; set the server to the platform time zone or adjust.
+# manage.py defaults to development settings: production jobs must name the production settings.
+DJANGO_SETTINGS_MODULE=config.settings.prod
+APP=/srv/edunova/backend
+PY=/srv/edunova/backend/.venv/bin/python
+*/5 * * * *  cd $APP && $PY manage.py publish_announcements      >> /var/log/edunova/cron.log 2>&1
+*/10 * * * * cd $APP && $PY manage.py expire_quiz_attempts       >> /var/log/edunova/cron.log 2>&1
+0 7 * * *    cd $APP && $PY manage.py send_deadline_reminders    >> /var/log/edunova/cron.log 2>&1
+30 2 * * *   cd $APP && $PY manage.py backup_database            >> /var/log/edunova/cron.log 2>&1

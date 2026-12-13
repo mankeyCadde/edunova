@@ -1,19 +1,90 @@
-# EduNova — E-Learning Management System (Front-End)
+# EduNova — E-Learning Management System
 
-Front-end prototype of an LMS built with **HTML5, CSS3, vanilla JavaScript, Bootstrap 5 and Bootstrap Icons** only.
+An LMS for students, instructors and administrators. The frontend is **HTML5, CSS3, vanilla JavaScript, Bootstrap 5 and
+Bootstrap Icons**; the backend (`backend/`) is **Django 5.2 + Django REST Framework** on Python 3.14 with SQLite.
+Django serves the pages and the JSON API (`/api/v1/`) from one origin, so sign-in uses secure session cookies.
 
-## Running it
+The full design and decision record is `BACKEND_PROGRESS.md` (architecture, API catalogue, security, every phase).
 
-- **Easiest:** open `index.html` in your browser (double-click).
-- **Recommended (behaves like a real site):** from this folder run
-  `python -m http.server 5500`, then open <http://localhost:5500>.
-  (Or use the VS Code "Live Server" extension.)
+## Running it (development)
+
+```bash
+cd backend
+python3.14 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env              # then set DJANGO_SECRET_KEY; never commit .env
+python manage.py migrate          # real database: backend/db.sqlite3 (schema only)
+python manage.py createsuperuser  # your first LMS administrator (signs in by email)
+python manage.py runserver        # http://127.0.0.1:8000/
+```
 
 An internet connection is needed for Bootstrap, Bootstrap Icons and the Google font (loaded from CDNs).
+Opening the HTML files directly (double-click) shows the layout only: data, sign-in and every action need the server.
 
-### Demo logins
-On `login.html`, pick **Student / Instructor / Admin**, type any email and a password with 6+ characters.
-You are sent to that role's dashboard. Every dashboard's profile menu also has a **"Switch demo role"** option.
+### Demo data and demo logins
+
+Sample data never goes into the real database. It lives in a separate demo database (`backend/demo_data/`):
+
+```bash
+export DJANGO_SETTINGS_MODULE=config.settings.demo
+python manage.py migrate && python manage.py seed_demo   # safe to run again; it refuses the real database
+python manage.py runserver
+```
+
+Demo accounts: `student@edunova.so` (student), `amina.yusuf@edunova.so` (instructor), `admin@edunova.so` (admin), and
+the other users from the prototype data. The demo password is written to `backend/demo_data/demo_credentials.txt`
+when the data is seeded; it is not printed anywhere else.
+
+### Tests
+
+```bash
+cd backend && source .venv/bin/activate
+python manage.py test --parallel 1                      # whole backend suite (SQLite on Python 3.14 needs --parallel 1)
+coverage run manage.py test --parallel 1 && coverage report
+python manage.py check --deploy --settings=config.settings.prod   # with production environment variables set
+```
+
+Browser tests (headless Chromium, no npm packages) are in `backend/tools/browser/*.mjs`. Run them only against a
+**throwaway copy** of the demo database and demo media (`DEMO_DB_PATH`, `DEMO_MEDIA_DIR`); arguments and fixtures are
+listed in `BACKEND_PROGRESS.md` §10 and §13.
+
+### Scheduled jobs
+
+| Command | When |
+|---|---|
+| `python manage.py publish_announcements` | every 5 minutes |
+| `python manage.py expire_quiz_attempts` | every 5 minutes |
+| `python manage.py send_deadline_reminders` | daily, e.g. 07:00 platform time |
+| `python manage.py backup_database` | nightly (keeps the newest `DJANGO_BACKUP_KEEP` copies) |
+
+`backend/deploy/crontab.example` has the lines. Cron jobs must export `DJANGO_SETTINGS_MODULE` themselves:
+`manage.py` defaults to the development settings and does not read it from `.env`.
+
+## Production
+
+Example files are in `backend/deploy/`: `nginx.conf.example`, `edunova.service.example` (systemd + gunicorn),
+`env.production.example` and `crontab.example`.
+
+1. `pip install -r requirements-prod.txt` (adds gunicorn).
+2. Create the environment from `env.production.example`: `DJANGO_SETTINGS_MODULE=config.settings.prod`, a new
+   `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DJANGO_SITE_URL`, email settings.
+   Do not reuse a development `.env`: production ignores the development API-docs switch, but other values would carry over.
+3. `python manage.py migrate`, `python manage.py collectstatic`, and `python manage.py collect_frontend`.
+   `collect_frontend` copies **only** the allowlisted pages, CSS and JS into `backend/frontend_build/`; nginx serves
+   that folder, so a web-server mistake cannot expose backend files.
+4. nginx serves `frontend_build/` (CSS/JS), `/media/` (public uploads, from `media/public/`) and `/static/`, and
+   proxies everything else to gunicorn. `private_media/` and `backups/` are never mapped; Django serves private files
+   after a permission check.
+5. Behind nginx set `DJANGO_NUM_PROXIES=1` so the real client address is used for rate limits and the audit log.
+6. Several gunicorn workers need a shared cache for rate limits and lockouts:
+   `DJANGO_CACHE_BACKEND=django.core.cache.backends.filebased.FileBasedCache` (one server) or Redis/Memcached.
+   `check --deploy` warns (core.W001) while the per-process memory cache is configured.
+7. HTTPS: HSTS is on (1 year). Preload stays off until the owner submits the domain (`DJANGO_HSTS_PRELOAD=True`).
+8. Logs go to the console (journald) and, with `DJANGO_LOG_FILE`, to a rotating file (10 MB × 5).
+
+**Restore a backup:** stop the server, keep a copy of the current `db.sqlite3`, copy the chosen
+`backups/edunova-YYYYmmdd-HHMMSS.sqlite3` over `db.sqlite3`, start the server and sign in to check. Backups are never
+downloadable from the site.
 
 ## Project structure
 
@@ -52,23 +123,16 @@ e-learning/
 - **Design tokens:** all colors, radii and shadows are CSS variables at the top of `css/style.css`.
   Dark mode overrides them under `[data-bs-theme="dark"]`.
 
-## Connecting the backend later
+## How pages get their data
 
-Pages read data only through `LMS.api` in `js/main.js`, which currently returns sample data with a short delay.
-To connect a real API, replace each function with a `fetch` call, for example:
-
-```js
-getCourses: () => fetch(`${LMS.config.apiBase}/courses`).then(r => r.json()),
-```
-
-Forms already validate on the client. The `onValid` handlers in `js/pages/*.js` are where the `POST` / `PUT` requests go.
-Changes you make in the prototype (grades, new users and so on) live only in memory and reset on reload.
-Bookmarks, notes, lesson progress, theme and language are saved in `localStorage`.
+Pages call the API through `LMS.http` / `LMS.api` in `js/main.js` (same origin, session cookie, CSRF header on writes).
+`js/data.js` still holds configuration and the labels the pages render around the data.
 
 ## Somali / English
 
 Add `data-i18n="key"` to any element and put the key in **both** dictionaries in `js/i18n.js`.
-The navigation, sidebars, hero section and common UI labels are translated now.
+Menus, sidebars and common UI labels are translated; page content stays in English (owner decision U113).
+The language choice is saved in the user's preferences.
 **The Somali strings are a first draft. Have a native speaker on the team review them.**
 
 ## Features checklist

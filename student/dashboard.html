@@ -26,31 +26,31 @@
             <div class="d-flex flex-wrap flex-md-nowrap align-items-center gap-4">
               <div class="flex-grow-1">
                 <p class="mb-1 small text-uppercase fw-semibold" style="letter-spacing:.08em;color:#93C5FD" id="todayLabel"></p>
-                <h2 class="mb-2"><span data-i18n="dash.welcome">Welcome back</span>, Abdirahman! 👋</h2>
-                <p class="mb-4" style="max-width:480px">You've completed <strong class="text-white">68%</strong> of your weekly goal. Finish 2 more lessons to keep your 7-day streak.</p>
+                <h2 class="mb-2" id="welcomeTitle"><span data-i18n="dash.welcome">Welcome back</span>, Abdirahman! 👋</h2>
+                <p class="mb-4" style="max-width:480px" id="heroGoal">You've completed <strong class="text-white">68%</strong> of your weekly goal. Finish 2 more lessons to keep your 7-day streak.</p>
                 <div class="d-flex flex-wrap gap-2">
-                  <a href="learning.html" class="btn btn-primary"><i class="bi bi-play-fill me-1"></i>Resume learning</a>
+                  <a href="learning.html" class="btn btn-primary" id="resumeLink"><i class="bi bi-play-fill me-1"></i>Resume learning</a>
                   <a href="../courses.html" class="btn btn-outline-light">Find new courses</a>
                 </div>
               </div>
-              <div class="progress-ring d-none d-sm-grid" style="--p:68;--size:130px"><span class="text-white" style="z-index:1">68%</span></div>
+              <div class="progress-ring d-none d-sm-grid" style="--p:68;--size:130px" id="heroRing"><span class="text-white" style="z-index:1">68%</span></div>
             </div>
           </div>
         </div>
         <div class="col-xl-4">
           <div class="el-card el-card-body h-100">
             <div class="d-flex align-items-center gap-3 mb-3">
-              <span class="avatar lg" style="background:#2563EB">AA</span>
+              <span class="avatar lg" style="background:#2563EB" id="profileAvatar">AA</span>
               <div class="min-w-0">
-                <h5 class="mb-0 fs-6">Abdirahman Ali</h5>
-                <div class="small text-muted">BSc Computer Science · Year 4</div>
-                <span class="badge-soft level-beginner mt-1"><i class="bi bi-patch-check-fill"></i>Verified student</span>
+                <h5 class="mb-0 fs-6" id="profileName">Abdirahman Ali</h5>
+                <div class="small text-muted" id="profileProgram">BSc Computer Science · Year 4</div>
+                <span class="badge-soft level-beginner mt-1" id="profileVerified"><i class="bi bi-patch-check-fill"></i>Verified student</span>
               </div>
             </div>
             <div class="row g-2 text-center mb-3">
-              <div class="col-4"><div class="kpi-mini"><div class="v">7</div><div class="l">Day streak</div></div></div>
-              <div class="col-4"><div class="kpi-mini"><div class="v">2</div><div class="l">Certificates</div></div></div>
-              <div class="col-4"><div class="kpi-mini"><div class="v">1,840</div><div class="l">XP points</div></div></div>
+              <div class="col-4"><div class="kpi-mini"><div class="v" id="kpiStreak">7</div><div class="l">Day streak</div></div></div>
+              <div class="col-4"><div class="kpi-mini"><div class="v" id="kpiCertificates">2</div><div class="l">Certificates</div></div></div>
+              <div class="col-4"><div class="kpi-mini"><div class="v" id="kpiXp">1,840</div><div class="l">XP points</div></div></div>
             </div>
             <a href="profile.html" class="btn btn-light w-100 btn-sm">View profile</a>
           </div>
@@ -59,10 +59,10 @@
 
       <!-- Stats -->
       <div class="row g-4 mb-4">
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-primary"><i class="bi bi-journal-bookmark"></i></span><div><div class="stat-label">Enrolled courses</div><div class="stat-value">6</div><span class="trend up"><i class="bi bi-arrow-up-short"></i>1 this month</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-success"><i class="bi bi-check2-circle"></i></span><div><div class="stat-label">Completed courses</div><div class="stat-value">2</div><span class="small text-muted">33% completion rate</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-warning"><i class="bi bi-clock-history"></i></span><div><div class="stat-label">Learning hours</div><div class="stat-value">128h</div><span class="trend up"><i class="bi bi-arrow-up-short"></i>15.2h this week</span></div></div></div>
-        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-navy"><i class="bi bi-trophy"></i></span><div><div class="stat-label">Avg. quiz score</div><div class="stat-value">87%</div><span class="trend down"><i class="bi bi-arrow-down-short"></i>2% vs last month</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-primary"><i class="bi bi-journal-bookmark"></i></span><div><div class="stat-label">Enrolled courses</div><div class="stat-value" id="statEnrolled">6</div><span class="trend up" id="statEnrolledSub"><i class="bi bi-arrow-up-short"></i>1 this month</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-success"><i class="bi bi-check2-circle"></i></span><div><div class="stat-label">Completed courses</div><div class="stat-value" id="statCompleted">2</div><span class="small text-muted" id="statCompletedSub">33% completion rate</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-warning"><i class="bi bi-clock-history"></i></span><div><div class="stat-label">Learning hours</div><div class="stat-value" id="statHours">128h</div><span class="trend up" id="statHoursSub"><i class="bi bi-arrow-up-short"></i>15.2h this week</span></div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-navy"><i class="bi bi-trophy"></i></span><div><div class="stat-label">Avg. quiz score</div><div class="stat-value" id="statQuiz">87%</div><span class="trend down" id="statQuizSub"><i class="bi bi-arrow-down-short"></i>2% vs last month</span></div></div></div>
       </div>
 
       <div class="row g-4 mb-4">
@@ -124,7 +124,7 @@
         <!-- Notifications -->
         <div class="col-lg-6">
           <section class="el-card h-100">
-            <div class="el-card-header"><h5>Notifications</h5><span class="badge rounded-pill text-bg-primary">3 new</span></div>
+            <div class="el-card-header"><h5>Notifications</h5><span class="badge rounded-pill text-bg-primary" id="notifNew">3 new</span></div>
             <div class="el-card-body pt-3" id="notifList"></div>
           </section>
         </div>

@@ -1,0 +1,23 @@
+# --- Backend: secrets, data and generated files (never commit) ---
+backend/.env
+backend/.venv/
+backend/db.sqlite3
+backend/db.sqlite3-journal
+backend/db.sqlite3-wal
+backend/db.sqlite3-shm
+backend/media/
+backend/private_media/
+backend/backups/
+backend/staticfiles/
+backend/frontend_build/
+backend/demo_data/
+
+# Python
+__pycache__/
+*.py[cod]
+.coverage
+htmlcov/
+
+# Editors / OS
+.DS_Store
+.idea/
