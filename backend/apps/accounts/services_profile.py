@@ -7,7 +7,14 @@ link was made}. No table is needed and a link is naturally single-purpose:
   * change (e != f): switches the email to e only while the account still has address f, so an older link
     stops working once any change was confirmed, and the new address is checked for uniqueness again.
 The old address gets a security notice when a change is requested and when it is done.
+
+Verification of sign-ups (U127): required by default (PlatformSettings.require_email_verification). A link is
+single-use by state: once the address is confirmed the same link only answers "already used" and changes
+nothing; it also stops working if the account's address changes. Expired and invalid links get their own
+messages. A new link can be requested without signing in (`request_verification_resend`): the answer never
+says whether an account exists, and each account gets at most one email per LOGIN_RESEND_SECONDS.
 """
+import time
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -29,7 +36,12 @@ from .services_admin import Conflict, remove_account
 
 A = AuditLog.Action
 SALT = "accounts.email-confirm.v1"
-INVALID_LINK = "This confirmation link is invalid or has expired. Request a new one from your profile."
+INVALID_LINK = "This confirmation link is not valid. Check that you opened the complete link from the email, or request a new one."
+USED_LINK = ("This confirmation link has already been used or replaced by a newer one. "
+             "Request a new link below.")
+EXPIRED_LINK = "This confirmation link has expired. Request a new one below."
+RESEND_RESPONSE = ("If an account with this address is waiting for confirmation, we have sent it a new link. "
+                   "It may take a few minutes to arrive; check your spam folder too.")
 AVATAR_MAX_BYTES = 5 * 1024 * 1024
 AVATAR_MIN_SIZE = (64, 64)
 AVATAR_SIZE = 256
@@ -39,14 +51,27 @@ LOGIN_RESEND_SECONDS = 120  # a blocked sign-in re-sends the link at most this o
 # --- Email confirmation -------------------------------------------------------------------------------------------
 
 def make_token(user, address) -> str:
-    return signing.dumps({"u": user.pk, "e": address, "f": user.email}, salt=SALT, compress=True)
+    # "t" (issue time, ms): a link issued before the account's last confirmation change is void (U134).
+    return signing.dumps({"u": user.pk, "e": address, "f": user.email, "t": int(time.time() * 1000)},
+                         salt=SALT, compress=True)
+
+
+def _issued_before_last_change(user, issued_ms) -> bool:
+    """True when the link predates the last change of email_verified (confirmed, or un-confirmed by an admin).
+    Links from before U134 carry no issue time: they are accepted only if the state has never changed since."""
+    changed = user.email_verified_changed_at
+    if changed is None:
+        return False
+    return issued_ms is None or issued_ms <= int(changed.timestamp() * 1000)
 
 
 def confirm_url(request, token) -> str:
+    """The configured public address (DJANGO_SITE_URL) when set: emailed links then never depend on the
+    request's Host header or on how a hosting proxy reports HTTPS. Otherwise the request's own address."""
     path = f"/verify-email.html?{urlencode({'token': token})}"
-    if request is not None:
-        return request.build_absolute_uri(path)
-    return f"{settings.SITE_URL.rstrip('/')}{path}" if settings.SITE_URL else path
+    if settings.SITE_URL:
+        return f"{settings.SITE_URL.rstrip('/')}{path}"
+    return request.build_absolute_uri(path) if request is not None else path
 
 
 def send_verification(user, request=None, source="profile") -> bool:
@@ -60,10 +85,25 @@ def send_verification(user, request=None, source="profile") -> bool:
     return True
 
 
-def resend_on_blocked_login(user, request):
-    """Sign-in refused because the email is unconfirmed: send a fresh link, at most every LOGIN_RESEND_SECONDS."""
+def _send_with_cooldown(user, request, source):
+    """At most one confirmation email per account every LOGIN_RESEND_SECONDS, whatever asked for it."""
     if cache.add(f"accounts:verify-resend:{user.pk}", 1, LOGIN_RESEND_SECONDS):
-        send_verification(user, request, source="login")
+        send_verification(user, request, source=source)
+
+
+def resend_on_blocked_login(user, request):
+    """Sign-in refused because the email is unconfirmed: send a fresh link (with the shared cooldown)."""
+    _send_with_cooldown(user, request, "login")
+
+
+def request_verification_resend(email, request=None):
+    """Public "send me a new link" (no sign-in). Always returns None: the caller shows RESEND_RESPONSE whether
+    or not an account exists. Only accounts that can still be confirmed get an email: not deleted, not
+    suspended, not yet confirmed, not administrators (they are never blocked)."""
+    user = User.objects.filter(email=User.objects.normalize_email(email), deleted_at__isnull=True).first()
+    if user is None or user.email_verified or user.status == User.Status.SUSPENDED or user.role == User.Role.ADMIN:
+        return
+    _send_with_cooldown(user, request, "resend")
 
 
 def verification_required(user) -> bool:
@@ -99,6 +139,9 @@ def confirm_email(token, request=None) -> dict:
     try:
         data = signing.loads(token, salt=SALT, max_age=settings.EMAIL_CONFIRM_HOURS * 3600)
         user_id, address, original = int(data["u"]), str(data["e"]), str(data["f"])
+        issued_ms = int(data["t"]) if "t" in data else None
+    except signing.SignatureExpired:  # genuine (correctly signed) but too old
+        raise AuthError(EXPIRED_LINK, status=400, code="link_expired")
     except (signing.BadSignature, KeyError, TypeError, ValueError):
         raise AuthError(INVALID_LINK, status=400, code="invalid_link")
     with transaction.atomic():
@@ -109,6 +152,8 @@ def confirm_email(token, request=None) -> dict:
             return {"result": "already_confirmed", "email": address}
         if user.email != original:
             raise AuthError(INVALID_LINK, status=400, code="invalid_link")
+        if _issued_before_last_change(user, issued_ms):  # single use survives an admin un-confirming (U134)
+            raise AuthError(USED_LINK, status=400, code="link_used")
         if address == original:  # confirming the current address
             user.email_verified = True
             user.save(update_fields=["email_verified"])

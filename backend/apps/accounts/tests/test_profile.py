@@ -5,6 +5,7 @@ from unittest import mock
 from urllib.parse import unquote
 
 from django.core import mail
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
@@ -152,6 +153,11 @@ class PreferencesTests(ProfileTestCase):
 
 
 class EmailVerificationTests(ProfileTestCase):
+    def setUp(self):
+        super().setUp()
+        User.objects.filter(pk=self.student.pk).update(email_verified=False)  # the subject of these tests
+        self.student.refresh_from_db()
+
     def register(self, client, email="new.student@edunova.so"):
         client.boot()
         return client.api("post", "/register/", {"firstName": "Hodan", "lastName": "Ali", "email": email,
@@ -182,7 +188,11 @@ class EmailVerificationTests(ProfileTestCase):
         self.assertEqual(anon.api("post", "/email/confirm/", {"token": token[:-2] + "xx"}).status_code, 400)
         with mock.patch("django.core.signing.time.time", return_value=time.time() + 49 * 3600):
             response = anon.api("post", "/email/confirm/", {"token": token})
-        self.assertEqual((response.status_code, response.json()["detail"]), (400, services_profile.INVALID_LINK))
+        # U127: an expired (genuine) link and an invalid one get different messages and codes.
+        self.assertEqual((response.status_code, response.json()["detail"], response.json()["code"]),
+                         (400, services_profile.EXPIRED_LINK, "link_expired"))
+        tampered = anon.api("post", "/email/confirm/", {"token": token[:-2] + "xx"}).json()
+        self.assertEqual((tampered["detail"], tampered["code"]), (services_profile.INVALID_LINK, "invalid_link"))
         self.student.refresh_from_db()
         self.assertFalse(self.student.email_verified)
 
@@ -224,7 +234,161 @@ class EmailVerificationTests(ProfileTestCase):
         self.student.refresh_from_db()
         self.assertTrue(self.student.email_verified)
 
+    def resend_public(self, email, client=None):
+        client = client or BrowserClient()
+        client.boot()
+        return client.api("post", "/email/verification/resend/", {"email": email})
+
+    def test_public_resend_never_reveals_accounts_and_only_mails_those_that_need_it(self):
+        """U127: "send me a new link" works without signing in, with one answer for every address."""
+        pending = User.objects.create_user("pending.teacher@mail.so", PASSWORD, role=User.Role.INSTRUCTOR,
+                                           status=User.Status.PENDING)
+        User.objects.filter(pk=self.suspended.pk).update(email_verified=False)
+        User.objects.filter(pk=self.lms_admin.pk).update(email_verified=False)
+        cases = [  # (address, gets an email)
+            ("nobody@mail.so", False),                 # unknown
+            (self.instructor.email, False),            # already confirmed
+            (self.suspended.email, False),             # suspended
+            (self.lms_admin.email, False),             # administrators are never blocked
+            ("STUDENT@edunova.so", True),              # unconfirmed (any capitalisation)
+            (pending.email, True),                     # instructor waiting for approval may confirm meanwhile
+        ]
+        answers = set()
+        for address, mailed in cases:
+            with self.subTest(address=address):
+                mail.outbox.clear()
+                response = self.resend_public(address)
+                self.assertEqual(response.status_code, 200)
+                answers.add(response.json()["detail"])
+                self.assertEqual(len(mail.outbox), int(mailed))
+        self.assertEqual(answers, {services_profile.RESEND_RESPONSE})
+        sent = AuditLog.objects.filter(action=A.EMAIL_VERIFICATION_SENT, metadata__source="resend")
+        self.assertEqual(sent.count(), 2)
+
+    def test_public_resend_is_rate_limited(self):
+        mail.outbox.clear()
+        codes = [self.resend_public(self.student.email).status_code for _ in range(6)]
+        self.assertEqual(codes, [200] * 5 + [429])  # 5 per hour per address
+        self.assertEqual(len(mail.outbox), 1)  # and one email per account every 2 minutes, whoever asks
+        cache.clear()
+        codes = [self.resend_public(f"user{i}@mail.so").status_code for i in range(11)]
+        self.assertEqual(codes[-1], 429)  # 10 per hour per IP, whatever the address
+
+    def test_a_link_works_once_and_only_for_the_address_it_was_sent_to(self):
+        token = services_profile.make_token(self.student, self.student.email)
+        anon = BrowserClient()
+        anon.boot()
+        first = anon.api("post", "/email/confirm/", {"token": token}).json()
+        again = anon.api("post", "/email/confirm/", {"token": token}).json()
+        self.assertEqual((first["result"], again["result"]), ("verified", "already_confirmed"))
+        self.assertIn("already been used", again["detail"])
+        self.assertEqual(AuditLog.objects.filter(action=A.EMAIL_VERIFIED, target_id=str(self.student.pk)).count(), 1)
+        # A link for an address the account no longer has stops working.
+        old = services_profile.make_token(self.instructor, self.instructor.email)
+        User.objects.filter(pk=self.instructor.pk).update(email="amina.new@edunova.so", email_verified=False)
+        response = anon.api("post", "/email/confirm/", {"token": old})
+        self.assertEqual((response.status_code, response.json()["code"]), (400, "invalid_link"))
+
+    def _confirm(self, token):
+        anon = BrowserClient()
+        anon.boot()
+        return anon.api("post", "/email/confirm/", {"token": token})
+
+    def test_admin_un_confirming_voids_every_older_link(self):
+        """U134: the residual U127 gap. Single use survives an administrator clearing email_verified."""
+        used = services_profile.make_token(self.student, self.student.email)
+        unused = services_profile.make_token(self.student, self.student.email)  # a second email, never clicked
+        self.assertEqual(self._confirm(used).json()["result"], "verified")
+        student = User.objects.get(pk=self.student.pk)
+        self.assertIsNotNone(student.email_verified_changed_at)
+        student.email_verified = False  # what the Django admin change form does (it calls save())
+        student.save()
+        for token in (used, unused):
+            response = self._confirm(token)
+            self.assertEqual((response.status_code, response.json()["code"], response.json()["detail"]),
+                             (400, "link_used", services_profile.USED_LINK))
+        student.refresh_from_db()
+        self.assertFalse(student.email_verified)
+        self.assertEqual(AuditLog.objects.filter(action=A.EMAIL_VERIFIED, target_id=str(student.pk)).count(), 1)
+        # A link sent after the change works, once.
+        with mock.patch.object(services_profile.time, "time", return_value=time.time() + 1):
+            fresh = services_profile.make_token(student, student.email)
+        self.assertEqual(self._confirm(fresh).json()["result"], "verified")
+        self.assertEqual(self._confirm(fresh).json()["result"], "already_confirmed")
+
+    def test_partial_saves_stamp_only_a_real_change(self):
+        student = User.objects.get(pk=self.student.pk)
+        student.first_name = "Abdi"
+        student.save()
+        student.save(update_fields=["first_name"])
+        self.assertIsNone(User.objects.get(pk=student.pk).email_verified_changed_at)
+        student.email_verified = True
+        student.save(update_fields=["first_name"])  # email_verified not written, so nothing changed
+        self.assertIsNone(User.objects.get(pk=student.pk).email_verified_changed_at)
+        student.save(update_fields=["email_verified"])
+        self.assertIsNotNone(User.objects.get(pk=student.pk).email_verified_changed_at)
+
+    def test_links_from_before_the_fix_still_work_until_the_state_changes(self):
+        from django.core import signing
+        legacy = signing.dumps({"u": self.student.pk, "e": self.student.email, "f": self.student.email},
+                               salt=services_profile.SALT, compress=True)  # no issue time (sent before U134)
+        self.assertEqual(self._confirm(legacy).json()["result"], "verified")
+        student = User.objects.get(pk=self.student.pk)
+        student.email_verified = False
+        student.save()
+        self.assertEqual(self._confirm(legacy).json()["code"], "link_used")
+
+    def test_confirming_never_approves_an_instructor(self):
+        client = BrowserClient()
+        self.assertEqual(self.register(client, email="new.teacher@mail.so").status_code, 201)  # student form...
+        client.boot()
+        response = client.api("post", "/register/", {"firstName": "Hodan", "lastName": "Ali", "email": "hodan.t@mail.so",
+                                                     "password": PASSWORD, "passwordConfirm": PASSWORD,
+                                                     "role": "instructor", "acceptTerms": True})
+        self.assertEqual(response.status_code, 201)
+        self.assertIn("administrator approves", response.json()["detail"])
+        self.assertIn("confirmation link", response.json()["detail"])
+        teacher = User.objects.get(email="hodan.t@mail.so")
+        anon = BrowserClient()
+        anon.boot()
+        anon.api("post", "/email/confirm/", {"token": link_token(mail.outbox[-1])})
+        teacher.refresh_from_db()
+        self.assertEqual((teacher.email_verified, teacher.status), (True, User.Status.PENDING))
+        self.assertEqual(BrowserClient().login_api(teacher.email).json()["code"], "pending")
+        User.objects.filter(pk=teacher.pk).update(status=User.Status.ACTIVE, is_active=True)  # an administrator approves
+        self.assertEqual(BrowserClient().login_api(teacher.email).status_code, 200)
+
+    def test_approved_instructor_with_unconfirmed_email_is_still_blocked(self):
+        User.objects.filter(pk=self.instructor.pk).update(email_verified=False)
+        mail.outbox.clear()
+        response = BrowserClient().login_api(self.instructor.email)
+        self.assertEqual((response.status_code, response.json()["code"]), (403, "email_unverified"))
+        self.assertEqual(mail.outbox[-1].to, [self.instructor.email])  # existing accounts get a fresh link
+
+    def test_links_use_the_configured_site_address(self):
+        with self.settings(SITE_URL="https://lms.example.so"):
+            mail.outbox.clear()
+            self.resend_public(self.student.email)
+        self.assertIn("https://lms.example.so/verify-email.html?token=", mail.outbox[-1].body)
+
+    def test_emails_are_sent_inside_the_request_by_default(self):
+        """U128: no background threads unless DJANGO_EMAIL_ASYNC=True (PythonAnywhere runs none in web apps)."""
+        import os
+
+        from config.settings import base
+
+        if "DJANGO_EMAIL_ASYNC" not in os.environ:  # the shipped default, not an operator's choice
+            self.assertFalse(base.EMAIL_ASYNC)
+        if "DJANGO_EMAIL_TIMEOUT" not in os.environ:
+            self.assertEqual(base.EMAIL_TIMEOUT, 15)
+        with self.settings(EMAIL_ASYNC=False), mock.patch("threading.Thread") as thread:
+            mail.outbox.clear()
+            self.resend_public(self.student.email)
+        thread.assert_not_called()
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_resend(self):
+        self.set_setting(require_email_verification=False)  # signed in while still unconfirmed
         self.client.login_api(self.student.email)
         mail.outbox.clear()
         self.assertEqual(self.client.api("post", "/email/resend/").status_code, 200)

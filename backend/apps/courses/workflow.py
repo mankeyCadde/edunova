@@ -249,7 +249,7 @@ def duplicate(course, user, request=None):
     clone = Course.objects.create(
         instructor=course.instructor, category=course.category, title=copy_title, slug=unique_course_slug(copy_title),
         subtitle=course.subtitle, description=course.description, level=course.level, language=course.language,
-        price=course.price, color=course.color, icon=course.icon, objectives=list(course.objectives),
+        color=course.color, icon=course.icon, objectives=list(course.objectives),
         requirements=list(course.requirements), status=S.DRAFT, content_updated_on=timezone.localdate(),
     )
     if course.thumbnail:

@@ -59,7 +59,8 @@ try {
   await page.waitFor(`document.querySelectorAll('#cCategory option').length > 1`);
   await fill('#cTitle', 'Browser-built Course on Testing');
   await fill('#cSubtitle', 'A course created end to end in a real browser to test the course builder.');
-  await fill('#cCategory', 'web'); await fill('#cLevel', 'Beginner'); await fill('#cPrice', '19');
+  check('builder: no price field (every course is free, U137)', !(await ev(`!!document.getElementById('cPrice')`)));
+  await fill('#cCategory', 'web'); await fill('#cLevel', 'Beginner');
   await fill('[data-obj="0"]', 'Write reliable automated tests');
   await fill('#cReq', 'A laptop\nCuriosity');
   await page.setFiles('#thumbUpload', [thumbPath]);
@@ -70,8 +71,8 @@ try {
   const courseId = +(await ev(`new URLSearchParams(location.search).get('edit')`));
   check('builder: leaving step 1 creates the draft (URL becomes ?edit=<id>)', courseId > 0, courseId);
   let detail = (await api('GET', `/manage/courses/${courseId}/`)).data;
-  check('builder: basics saved (title, price, objectives, requirements, status draft)', detail.title === 'Browser-built Course on Testing'
-    && detail.price === 19 && detail.objectives[0] === 'Write reliable automated tests' && detail.requirements.length === 2 && detail.status === 'draft');
+  check('builder: basics saved (title, objectives, requirements, status draft; no price)', detail.title === 'Browser-built Course on Testing'
+    && !('price' in detail) && detail.objectives[0] === 'Write reliable automated tests' && detail.requirements.length === 2 && detail.status === 'draft');
   check('builder: thumbnail uploaded, re-encoded and served from /media/', /^\/media\/course-thumbnails\/[0-9a-f]+\.jpg$/.test(detail.thumbnailUrl || '')
     && (await ev(`fetch(${JSON.stringify(detail.thumbnailUrl || '/x')}).then(r => r.status + ' ' + r.headers.get('content-type'))`)) === '200 image/jpeg', detail.thumbnailUrl);
 

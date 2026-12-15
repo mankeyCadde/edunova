@@ -187,7 +187,7 @@ class GradebookApiTests(GradebookFixture):
         ]
         for body in bad_bodies:
             self.assertEqual(self.put(client, c, body).status_code, 400, body)
-        other = self.make_course("Another Course Of Amina", price=0)
+        other = self.make_course("Another Course Of Amina")
         foreign_quiz = self.quiz(other, "Foreign quiz")
         foreign_enrollment = learning.enroll(self.student, other.pk)
         for cell in ({"enrollmentId": foreign_enrollment.pk, "type": "quiz", "id": self.q1.pk, "score": 1},

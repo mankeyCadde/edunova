@@ -7,15 +7,15 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.db.models import Count, Q, Sum
-from django.db.models.functions import TruncDate, TruncMonth
+from django.db.models import Count, Q
+from django.db.models.functions import TruncDate
 
 from apps.core import mail
 from apps.core.models import AuditLog
 from apps.courses.models import Category, Course, Lesson
-from apps.learning.models import Certificate, Enrollment, SimulatedPurchase, StudyActivity
+from apps.learning.models import Certificate, Enrollment, StudyActivity
 
-from .common import REAL_REVENUE, month_starts, per_month, start_of, today, zone
+from .common import month_starts, per_month, start_of, today, zone
 
 DAU_DAYS = 30
 STORAGE_WARNING = 85  # % of the disk used
@@ -87,31 +87,25 @@ def reports(months=12) -> dict:
     users = per_month(User.objects.exclude(deleted_at__isnull=False), "date_joined", months)
     enrollments = per_month(Enrollment.objects.all(), "enrolled_at", months)
     certificates = per_month(Certificate.objects.all(), "issued_at", months)
-    sales_rows = (SimulatedPurchase.objects.filter(created_at__gte=since)
-                  .annotate(m=TruncMonth("created_at", tzinfo=zone())).values("m").annotate(t=Sum("list_price"), n=Count("pk")))
-    sales_by_month = {(r["m"].date() if hasattr(r["m"], "date") else r["m"]): r for r in sales_rows}
-    sold = dict(SimulatedPurchase.objects.filter(created_at__gte=since).aggregate(total=Sum("list_price"), count=Count("pk")))
+    completions = per_month(Enrollment.objects.filter(completed_at__isnull=False), "completed_at", months)
     by_category = (Category.objects.annotate(n=Count("courses__enrollments", filter=Q(courses__enrollments__enrolled_at__gte=since)))
                    .order_by("-n", "name"))
     cat_total = sum(c.n for c in by_category)
     top = (Course.objects.published().select_related("instructor")
+           .annotate(completed=Count("enrollments", filter=Q(enrollments__status="completed")))
            .order_by("-students_count", "-rating_count", "title")[:6])
-    sim_by_course = dict(SimulatedPurchase.objects.filter(course__in=[c.pk for c in top])
-                         .values_list("course").annotate(t=Sum("list_price")))
     return {
         "months": months,
+        # U137: every course is free, so there is no revenue; course completions take its place.
         "per_month": [{"month": u["month"], "users": u["count"], "enrollments": e["count"], "certificates": c["count"],
-                       "revenue": REAL_REVENUE,
-                       "simulated_sales": float(sales_by_month.get(u["month"], {}).get("t") or 0),
-                       "simulated_sales_count": sales_by_month.get(u["month"], {}).get("n", 0)}
-                      for u, e, c in zip(users, enrollments, certificates)],
+                       "completions": d["count"]}
+                      for u, e, c, d in zip(users, enrollments, certificates, completions)],
         "totals": {"users": sum(r["count"] for r in users), "enrollments": sum(r["count"] for r in enrollments),
-                   "certificates": sum(r["count"] for r in certificates), "revenue": REAL_REVENUE,
-                   "simulated_sales": float(sold["total"] or 0), "simulated_sales_count": sold["count"]},
+                   "certificates": sum(r["count"] for r in certificates),
+                   "completions": sum(r["count"] for r in completions)},
         "categories": [{"id": c.slug, "name": c.name, "enrollments": c.n,
                         "percent": round(c.n * 100 / cat_total) if cat_total else 0} for c in by_category],
         "top_courses": [{"id": c.pk, "title": c.title, "instructor": c.instructor.full_name,
                          "students": c.students_count, "rating": float(c.rating_avg) if c.rating_avg is not None else None,
-                         "price": float(c.price), "revenue": REAL_REVENUE,
-                         "simulated_sales": float(sim_by_course.get(c.pk) or 0)} for c in top],
+                         "completed": c.completed} for c in top],
     }

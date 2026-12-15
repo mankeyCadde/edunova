@@ -19,6 +19,12 @@ def section(source, start, end):
 
 
 class Phase13SourceGuards(SimpleTestCase):
+    def test_bar_chart_labels_are_escaped(self):
+        """U138: hbars labels are course titles / category names typed by people (stored XSS otherwise)."""
+        hbars = section(read("js/dashboard.js"), "hbars(el, rows", "\n  }\n")
+        self.assertEqual(hbars.count("${LMS.esc(r.label)}"), 2)
+        self.assertNotIn("${r.label}", hbars)
+
     def test_no_prototype_data_left(self):
         student = read("js/pages/student.js")
         instructor = read("js/pages/instructor.js")
@@ -45,10 +51,10 @@ class Phase13SourceGuards(SimpleTestCase):
                                           "statRating", "statRatingSub", "statCompletion", "statCompletionSub",
                                           "gradeAttention", "approvalAttention", "inactiveAttention", "qaAttention"],
             "instructor/students.html": ["statEnrolled", "statActive", "statGrade", "statRisk"],
-            "instructor/analytics.html": ["kEnroll", "kCompletion", "kWatch", "kRevenue"],
+            "instructor/analytics.html": ["kEnroll", "kCompletion", "kWatch", "kCertificates"],
             "instructor/assignments.html": ["gradebookTitle", "gradebook", "saveGrades"],
             "admin/dashboard.html": ["dauChart", "healthUpdated", "healthList"],
-            "admin/reports.html": ["rpUsers", "rpEnroll", "rpCerts", "rpRevenue", "rpCsv", "rpRange"],
+            "admin/reports.html": ["rpUsers", "rpEnroll", "rpCerts", "rpCompletions", "rpCompletionChart", "rpCsv", "rpRange"],
         }
         for page, ids in pages.items():
             html = read(page)

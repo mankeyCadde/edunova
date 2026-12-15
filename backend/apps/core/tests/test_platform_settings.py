@@ -23,6 +23,9 @@ class SettingsTestCase(TestCase):
         self.student = User.objects.create_user("student@edunova.so", PASSWORD, first_name="Abdirahman", last_name="Ali")
         self.instructor = User.objects.create_user("amina@edunova.so", PASSWORD, role=User.Role.INSTRUCTOR)
         self.admin = User.objects.create_user("khadar@edunova.so", PASSWORD, role=User.Role.ADMIN)
+        User.objects.update(email_verified=True)  # fixture users are existing, confirmed accounts (U127)
+        for u in (self.student, self.instructor, self.admin,):
+            u.refresh_from_db()  # the in-memory objects too (a later .save() must not undo it)
 
     def client_for(self, user):
         client = BrowserClient()
@@ -50,8 +53,8 @@ class DefaultsAndIntegrityTests(SettingsTestCase):
              ps.min_password_length, ps.session_timeout_minutes, ps.maintenance_mode),
             (True, True, True, 8, 120, False),
         )
-        # Email verification exists since Phase 14 but defaults to OFF; 2FA (not built) defaults to OFF.
-        self.assertFalse(ps.require_email_verification)
+        # Email verification is required by default since U127 (migration 0013); 2FA (not built) defaults to OFF.
+        self.assertTrue(ps.require_email_verification)
         self.assertFalse(ps.require_two_factor_for_staff)
         self.assertEqual(ps.allowed_email_domains, [])
 
@@ -144,7 +147,6 @@ class SettingsValidationTests(SettingsTestCase):
             ({"smtpHost": "not a host!"}, "smtpHost"),
             ({"supportEmail": "nope"}, "supportEmail"),
             ({"timezone": "Mars/Base"}, "timezone"),
-            ({"currency": "BTC"}, "currency"),
             ({"seoDescription": "x" * 161}, "seoDescription"),
             ({"allowedEmailDomains": ["not a domain"]}, "allowedEmailDomains"),
             ({"allowedEmailDomains": [f"d{i}.so" for i in range(21)]}, "allowedEmailDomains"),
@@ -215,7 +217,7 @@ class SettingsAuditTests(SettingsTestCase):
         ps = PlatformSettings.load()
         form = {
             "site_name": "EduNova Admin", "support_email": ps.support_email, "default_language": "en",
-            "timezone": ps.timezone, "currency": ps.currency, "seo_description": ps.seo_description,
+            "timezone": ps.timezone, "seo_description": ps.seo_description,
             "allow_student_signups": "on", "instructor_approval_required": "on", "allowed_email_domains": "[]",
             "course_approval_required": "on", "auto_issue_certificates": "on", "default_pass_mark": 70,
             "late_penalty_percent": 10, "qa_enabled": "on", "smtp_host": "", "smtp_port": 587, "smtp_username": "",
@@ -267,8 +269,12 @@ class SettingsEffectTests(SettingsTestCase):
         self.set(instructor_approval_required=False)
         response = self.register(role="instructor", email="teacher@mail.so")
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json()["redirectTo"], "/instructor/dashboard.html")
+        # Active at once, but (U127) the email must still be confirmed before the first sign-in.
+        self.assertEqual((response.json()["redirectTo"], response.json()["user"]), ("/login.html", None))
         self.assertEqual(User.objects.get(email="teacher@mail.so").status, "active")
+        self.set(require_email_verification=False)
+        response = self.register(role="instructor", email="teacher2@mail.so")
+        self.assertEqual(response.json()["redirectTo"], "/instructor/dashboard.html")
 
     def test_lockout_can_be_turned_off(self):
         self.set(login_lockout_enabled=False)

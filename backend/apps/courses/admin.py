@@ -24,7 +24,7 @@ class ModuleInline(admin.TabularInline):
 
 @admin.register(Course)
 class CourseAdmin(admin.ModelAdmin):
-    list_display = ("title", "instructor", "category", "level", "price", "status", "is_featured", "lessons_count")
+    list_display = ("title", "instructor", "category", "level", "status", "is_featured", "lessons_count")
     list_filter = ("status", "category", "level", "is_featured")
     search_fields = ("title", "slug", "instructor__email", "instructor__last_name")
     autocomplete_fields = ("instructor",)

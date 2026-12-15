@@ -75,11 +75,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // Reviews (Phase 12): real summary, list and the enrolled student's own review
     loadReviews(c.id);
 
-    // Enroll card (real price only; paid courses are simulated purchases: no payment, D5/§4.9)
+    // Enroll card: every course is free (U137), so enrolling is one click with no payment step
     $('enrollCard').innerHTML = `
     ${LMS.ui.thumb(c, { bookmark: true })}
     <div class="p-3">
-      <div class="d-flex align-items-center gap-2 mb-3">${c.price === 0 ? '<span class="h3 mb-0 text-success fw-bold">Free</span>' : `<span class="h3 mb-0 fw-bold">${LMS.config.currency}${c.price}</span>`}</div>
+      <div class="d-flex align-items-center gap-2 mb-3"><span class="h3 mb-0 text-success fw-bold">Free</span></div>
       <button class="btn btn-primary btn-lg w-100 mb-2" id="enrollBtn"><i class="bi bi-lightning-charge me-1"></i>Enroll now</button>
       <button class="btn btn-light w-100 mb-3" data-bookmark="${c.id}"><i class="bi ${LMS.bookmarks.has(c.id) ? 'bi-bookmark-fill' : 'bi-bookmark'}"></i> <span>Save for later</span></button>
       <h6 class="mb-2">This course includes</h6>
@@ -93,7 +93,6 @@ document.addEventListener('DOMContentLoaded', () => {
       </ul>
       <div class="d-flex justify-content-center gap-2">
         <button class="btn btn-light btn-sm" id="shareBtn"><i class="bi bi-share me-1"></i>Share</button>
-        <button class="btn btn-light btn-sm" id="giftBtn"><i class="bi bi-gift me-1"></i>Gift course</button>
       </div>
     </div>`;
     const enrollBtn = $('enrollBtn');
@@ -118,13 +117,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       if (user.role !== 'student') { LMS.ui.toast('Only student accounts can enroll in courses.', 'info', 'Students only'); return; }
-      if (c.price > 0 && !await LMS.ui.confirm({
-        title: 'Simulated purchase', variant: 'primary', icon: 'bi-bag-check', confirmText: 'Enroll (no payment)',
-        message: `Payments are not connected yet, so no money is charged. Your enrollment is recorded as a simulated purchase of ${LMS.esc(LMS.config.currency)}${LMS.esc(c.price)}.`
-      })) return;
       LMS.ui.loading(enrollBtn, true, 'Enrolling...');
       try {
-        await LMS.api.enroll(c.id, c.price);
+        await LMS.api.enroll(c.id);
         LMS.ui.toast('You are enrolled. Opening the first lesson…', 'success', 'Enrolled');
         setTimeout(() => { location.href = learnUrl; }, 700);
       } catch (err) {
@@ -137,7 +132,6 @@ document.addEventListener('DOMContentLoaded', () => {
       navigator.clipboard?.writeText(location.href);
       LMS.ui.toast('Course link copied to clipboard.', 'info', 'Link copied');
     });
-    $('giftBtn').addEventListener('click', () => LMS.ui.toast('Gifting will be available once payments are connected.', 'info', 'Coming soon'));
 
     // Related courses
     LMS.api.getRelatedCourses(c.id).then(list => {

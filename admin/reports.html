@@ -23,7 +23,7 @@
         <div>
           <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="dashboard.html">Dashboard</a></li><li class="breadcrumb-item active" aria-current="page">Reports</li></ol></nav>
           <h1>Reports &amp; Analytics</h1>
-          <p>Platform-wide growth, engagement and revenue.</p>
+          <p>Platform-wide growth, engagement and course completions.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap no-print">
           <select class="form-select form-select-sm" style="width:auto" id="rpRange" aria-label="Date range"><option value="12">Last 12 months</option><option value="6">Last 6 months</option><option value="3">Last 3 months</option></select>
@@ -36,17 +36,17 @@
         <div class="col-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-primary"><i class="bi bi-person-plus"></i></span><div><div class="stat-label">New users</div><div class="stat-value" id="rpUsers">—</div></div></div></div>
         <div class="col-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-success"><i class="bi bi-journal-check"></i></span><div><div class="stat-label">Enrollments</div><div class="stat-value" id="rpEnroll">—</div></div></div></div>
         <div class="col-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-warning"><i class="bi bi-award"></i></span><div><div class="stat-label">Certificates issued</div><div class="stat-value" id="rpCerts">—</div></div></div></div>
-        <div class="col-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-navy"><i class="bi bi-currency-dollar"></i></span><div><div class="stat-label">Revenue</div><div class="stat-value" id="rpRevenue">—</div></div></div></div>
+        <div class="col-6 col-xl-3"><div class="el-card stat-card"><span class="icon-box tone-navy"><i class="bi bi-check2-circle"></i></span><div><div class="stat-label">Course completions</div><div class="stat-value" id="rpCompletions">—</div></div></div></div>
       </div>
 
       <div class="row g-4 mb-4">
         <div class="col-xl-7"><section class="el-card h-100"><div class="el-card-header"><div><h5>New user registrations</h5><span class="small text-muted">Per month</span></div></div><div class="el-card-body"><div class="chart" id="rpUserChart"></div></div></section></div>
-        <div class="col-xl-5"><section class="el-card h-100"><div class="el-card-header"><div><h5>Revenue</h5><span class="small text-muted">USD per month</span></div></div><div class="el-card-body"><div class="chart" id="rpRevenueChart"></div></div></section></div>
+        <div class="col-xl-5"><section class="el-card h-100"><div class="el-card-header"><div><h5>Course completions</h5><span class="small text-muted">Per month</span></div></div><div class="el-card-body"><div class="chart" id="rpCompletionChart"></div></div></section></div>
       </div>
       <div class="row g-4">
         <div class="col-xl-5"><section class="el-card h-100"><div class="el-card-header"><div><h5>Enrollments by category</h5><span class="small text-muted">Share of all enrollments</span></div></div><div class="el-card-body" id="rpCategories"></div></section></div>
         <div class="col-xl-7"><section class="el-card table-card h-100"><div class="el-card-header"><h5>Top courses</h5></div>
-          <div class="table-responsive"><table class="table"><thead><tr><th>#</th><th>Course</th><th>Students</th><th class="hide-mobile">Rating</th><th>Revenue</th></tr></thead><tbody id="rpTop"></tbody></table></div></section></div>
+          <div class="table-responsive"><table class="table"><thead><tr><th>#</th><th>Course</th><th>Students</th><th class="hide-mobile">Rating</th><th>Completed</th></tr></thead><tbody id="rpTop"></tbody></table></div></section></div>
       </div>
     </main>
     <footer class="dash-footer" id="dash-footer"></footer>

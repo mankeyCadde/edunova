@@ -18,7 +18,7 @@ class SelfDeletionWithHistoryTests(LearningFixture):
         return client, response
 
     def test_student_with_enrollments_is_anonymised_and_signed_out(self):
-        self.enroll(self.student, self.free, expectedPrice=0)
+        self.enroll(self.student, self.free)
         client, response = self.delete_own(self.student)
         self.assertEqual((response.status_code, response.json()["result"]), (200, "anonymised"), response.content)
         user = User.objects.get(pk=self.student.pk)

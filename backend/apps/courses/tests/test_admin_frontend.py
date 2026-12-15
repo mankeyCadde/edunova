@@ -27,13 +27,13 @@ SUMMARY = {"all", "student", "instructor", "admin", "pendingInstructors"}
 APPLICATION = {"id", "name", "email", "color", "appliedAt", "headline", "expertise", "yearsExperience"}
 QUEUE_ITEM = {"kind", "courseId", "revisionId", "title", "instructor", "category", "lessons", "submittedAt", "changes",
               "thumbnailUrl", "color", "icon"}
-REVIEW_COURSE = {"kind", "title", "subtitle", "description", "objectives", "requirements", "level", "price",
+REVIEW_COURSE = {"kind", "title", "subtitle", "description", "objectives", "requirements", "level",
                  "instructor", "category", "curriculum"}
 REVIEW_REVISION = REVIEW_COURSE | {"revisionId", "fields", "conflicts"}
 CATEGORY = {"id", "name", "nameSo", "icon", "courses"}
 AUDIT_ROW = {"createdAt", "actorEmail", "actorRole", "action", "targetRepr", "targetType", "targetId", "outcome",
              "ipAddress", "userAgent", "metadata"}
-SETTINGS = {"siteName", "supportEmail", "defaultLanguage", "timezone", "currency", "seoDescription",
+SETTINGS = {"siteName", "supportEmail", "defaultLanguage", "timezone", "seoDescription",
             "allowStudentSignups", "instructorApprovalRequired", "courseApprovalRequired", "autoIssueCertificates",
             "qaEnabled", "loginLockoutEnabled", "defaultPassMark", "latePenaltyPercent", "minPasswordLength",
             "allowedEmailDomains", "sessionTimeoutMinutes", "smtpHost", "smtpPort", "smtpUsername", "smtpFromName",
@@ -115,8 +115,7 @@ class AdminFrontendGuardTests(SimpleTestCase):
         page = (FRONTEND / "admin/settings.html").read_text()
         tz = re.search(r'id="sTz">(.*?)</select>', page).group(1)
         self.assertEqual(re.findall(r"<option[^>]*>([^<]+)</option>", tz), [label for _, label in PlatformSettings.TimeZone.choices])
-        cur = re.search(r'id="sCurrency">(.*?)</select>', page).group(1)
-        self.assertEqual(re.findall(r"<option[^>]*>([^<]+)</option>", cur), [label for _, label in PlatformSettings.Currency.choices])
+        self.assertNotIn("sCurrency", page)  # U137: every course is free, so there is no currency setting
         timeout = re.search(r'aria-label="Session timeout">(.*?)</select>', page).group(1)
         self.assertEqual(re.findall(r"<option[^>]*>([^<]+)</option>", timeout),
                          [label for _, label in PlatformSettings.SessionTimeout.choices])

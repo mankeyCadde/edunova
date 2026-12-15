@@ -12,7 +12,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import Q
 
@@ -117,8 +117,6 @@ class Course(TimeStampedModel):
     description = models.TextField("long description", blank=True, max_length=10000)
     level = models.CharField(max_length=20, choices=Level.choices, default=Level.BEGINNER)
     language = models.CharField(max_length=20, choices=Language.choices, default=Language.ENGLISH)
-    price = models.DecimalField(max_digits=6, decimal_places=2, default=0,
-                                validators=[MinValueValidator(0), MaxValueValidator(500)])
     color = models.CharField(max_length=10, choices=COLOR_CHOICES, default="c-blue")
     icon = models.CharField(max_length=50, validators=[ICON_VALIDATOR], default="bi-code-slash")
     thumbnail = models.ImageField(upload_to=thumbnail_upload_to, blank=True)
@@ -145,7 +143,6 @@ class Course(TimeStampedModel):
         ordering = ("-published_at", "-id")
         indexes = [models.Index(fields=["status", "category"], name="course_status_category_idx")]
         constraints = [
-            models.CheckConstraint(condition=Q(price__gte=0, price__lte=500), name="course_price_range"),
             models.CheckConstraint(condition=Q(status__in=["draft", "pending", "published", "rejected", "archived"]),
                                    name="course_status_valid"),
             models.CheckConstraint(condition=Q(level__in=["Beginner", "Intermediate", "Advanced"]), name="course_level_valid"),
@@ -171,10 +168,6 @@ class Course(TimeStampedModel):
     @property
     def hours(self):
         return round(self.total_duration_seconds / 3600, 1)
-
-    @property
-    def is_free(self):
-        return self.price == 0
 
 
 class Module(TimeStampedModel):

@@ -56,6 +56,8 @@ DOMAIN_NOT_ALLOWED = "Registration is limited to email addresses from: {domains}
 EMAIL_UNVERIFIED = ("Please confirm your email address before signing in. We have sent a confirmation link to {email} "
                     "(check your spam folder too).")
 
+SIGNUP_NOTICE_SECONDS = 3600  # "someone tried to sign up with your address": at most one email per hour per account
+
 # Session keys set at login (read by SessionIdleTimeoutMiddleware).
 SESSION_REMEMBER = "edunova_remember"
 SESSION_LAST_ACTIVITY = "edunova_last_activity"
@@ -136,6 +138,8 @@ def _clear_failures(email, user):
 
 # --- Safe redirects -------------------------------------------------------------------------------
 
+DJANGO_ADMIN_PATH = "/django-admin/"
+
 def safe_redirect_path(request, user, candidate):
     """Validate a `next` value. Only same-origin, relative paths to existing frontend pages the
     user's role may open are accepted; everything else falls back to the role dashboard."""
@@ -151,6 +155,8 @@ def safe_redirect_path(request, user, candidate):
     parts = urlsplit(candidate)
     if parts.scheme or parts.netloc or not parts.path.startswith("/") or parts.path.startswith("//"):
         return default
+    if parts.path == DJANGO_ADMIN_PATH:  # U130: the back office signs in here; only staff administrators go back
+        return DJANGO_ADMIN_PATH if user.is_staff and user.role == User.Role.ADMIN else default
     rel = parts.path[1:] or "index.html"
     if not rel.endswith(".html") or rel in frontend.AUTH_PAGES:
         return default
@@ -234,7 +240,10 @@ def _refuse_registration(request, reason, role, email, message, status):
 def register_user(*, email, password, first_name, last_name, role, phone="", request=None):
     """Students are active immediately; instructors wait for admin approval (D4) unless the
     platform setting turns approval off. Admin accounts can never be created through registration.
-    PlatformSettings: student sign-ups on/off, allowed email domains."""
+    PlatformSettings: student sign-ups on/off, allowed email domains.
+    Returns the new user, or None when the address already has an account (the view answers as for a new one;
+    the serializer only lets that through while email verification is required, U127). Confirming the email
+    never changes the account's status: an instructor still waits for an administrator."""
     if role not in (User.Role.STUDENT, User.Role.INSTRUCTOR):
         raise AuthError("Choose student or instructor.", status=400, code="invalid_role")
     ps = get_platform_settings()
@@ -245,6 +254,19 @@ def register_user(*, email, password, first_name, last_name, role, phone="", req
     if domains and email.rpartition("@")[2] not in domains:
         _refuse_registration(request, "domain_not_allowed", role, email,
                              DOMAIN_NOT_ALLOWED.format(domains=", ".join(domains)), 400)
+
+    from . import services_profile
+
+    existing = User.objects.filter(email=email).first()
+    if existing is not None:
+        # U127: with verification required, sign-up answers exactly as for a new address (no "already exists"),
+        # so the form can't be used to find out who is registered. The owner is told by email instead.
+        make_password(password)  # same hashing work as a real sign-up (timing)
+        audit(A.REGISTRATION_REFUSED, request=request, actor=None, target=existing, outcome=FAILURE,
+              metadata={"reason": "email_exists", "role": role})
+        if cache.add(f"accounts:signup-notice:{existing.pk}", 1, SIGNUP_NOTICE_SECONDS) and not existing.deleted_at:
+            emails.send_signup_attempt_notice(existing)
+        return None
 
     if role == User.Role.STUDENT or not ps.instructor_approval_required:
         status = User.Status.ACTIVE
@@ -257,8 +279,6 @@ def register_user(*, email, password, first_name, last_name, role, phone="", req
             email, password, first_name=first_name, last_name=last_name, phone=phone, role=role, status=status,
         )
         audit(A.REGISTERED, request=request, actor=user, target=user, metadata={"role": role, "status": status})
-    from . import services_profile
-
     services_profile.send_verification(user, request, source="registration")  # Phase 14: confirm the address
     return user
 

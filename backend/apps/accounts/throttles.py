@@ -51,3 +51,11 @@ class ForgotEmailSustainedThrottle(EmailThrottle):
 
 class EmailConfirmIPThrottle(IPThrottle):
     scope = "email_confirm"
+
+
+class VerificationResendIPThrottle(IPThrottle):
+    scope = "verify_resend"
+
+
+class VerificationResendEmailThrottle(EmailThrottle):
+    scope = "verify_resend_email"

@@ -27,6 +27,9 @@ class AdminApiFixture(TestCase):
                                                   role="instructor", status="pending")
         InstructorProfile.objects.filter(user=self.applicant).update(  # the profile is created automatically
             headline="Cloud Engineer", expertise="AWS", years_experience=6, application_note="I teach cloud.")
+        User.objects.update(email_verified=True)  # fixture users are existing, confirmed accounts (U127)
+        for u in (self.admin, self.student, self.instructor, self.applicant,):
+            u.refresh_from_db()  # the in-memory objects too (a later .save() must not undo it)
         self.client = self.login(self.admin)
 
     def login(self, user):

@@ -10,10 +10,10 @@ from apps.assignments.models import Submission
 from apps.communication.models import DiscussionThread
 from apps.courses.models import Course, CourseReview, CourseRevision
 from apps.gradebook import services as gradebook
-from apps.learning.models import Enrollment, LessonProgress, SimulatedPurchase
+from apps.learning.models import Certificate, Enrollment, LessonProgress
 from apps.quizzes.models import QuizAttempt
 
-from .common import REAL_REVENUE, month_starts, pct, per_month, start_of, today
+from .common import month_starts, pct, per_month, start_of, today
 
 INACTIVE_DAYS = 7         # "inactive students" on the dashboard
 AT_RISK_DAYS = 14         # at risk: not completed and no activity for 14+ days …
@@ -222,17 +222,15 @@ def analytics(user, course_id=None, months=12) -> dict:
     by_course = (courses.filter(status__in=[Course.Status.PUBLISHED, Course.Status.ARCHIVED])
                  .annotate(n=Count("enrollments"), done=Count("enrollments", filter=Q(enrollments__status="completed")))
                  .order_by("-n", "title"))
-    sales = SimulatedPurchase.objects.filter(course__instructor=user, created_at__gte=since)
+    issued = Certificate.objects.filter(enrollment__course__instructor=user, issued_at__gte=since)
     if course_id:
-        sales = sales.filter(course_id=course_id)
-    sold = sales.aggregate(total=Sum("list_price"), count=Count("pk"))
+        issued = issued.filter(enrollment__course_id=course_id)
     return {
         "months": months, "course_id": course_id,
         "new_enrollments": sum(r["count"] for r in series), "enrollments_per_month": series,
         "completion_rate": pct(totals["done"], totals["all"]),
         "avg_watch_minutes": avg_watch_minutes,
-        "revenue": REAL_REVENUE,
-        "simulated_sales": float(sold["total"] or 0), "simulated_sales_count": sold["count"],
+        "certificates_issued": issued.count(),  # U137: replaces revenue (every course is free)
         "completion_by_course": [{"id": c.pk, "title": c.title, "completion": pct(c.done, c.n), "enrollments": c.n}
                                  for c in by_course],
         "score_distribution": [{"label": label, "count": buckets[f"b{i}"]} for i, (label, _, _) in enumerate(SCORE_BUCKETS)],

@@ -2,6 +2,7 @@
 and the guarantee that secrets never reach audit records."""
 import json
 import re
+from urllib.parse import unquote
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -116,6 +117,9 @@ class AuditApiTests(TestCase):
         self.student = User.objects.create_user("student@edunova.so", PASSWORD)
         self.instructor = User.objects.create_user("amina@edunova.so", PASSWORD, role=User.Role.INSTRUCTOR)
         self.admin = User.objects.create_user("khadar@edunova.so", PASSWORD, role=User.Role.ADMIN)
+        User.objects.update(email_verified=True)  # fixture users are existing, confirmed accounts (U127)
+        for u in (self.student, self.instructor, self.admin,):
+            u.refresh_from_db()  # the in-memory objects too (a later .save() must not undo it)
 
     def client_for(self, user):
         client = BrowserClient()
@@ -171,8 +175,16 @@ class SensitiveDataExclusionTests(TestCase):
         secrets_seen.add(client.cookies["csrftoken"].value)
         client.api("post", "/register/", {"firstName": "Fartun", "lastName": "Mohamud", "email": "fartun@mail.so",
                                           "password": PASSWORD, "passwordConfirm": PASSWORD, "acceptTerms": True})
+        token = unquote(re.search(r"token=(\S+)", mail.outbox[-1].body).group(1))  # U127: confirm before signing in
+        secrets_seen.update({token, client.cookies["csrftoken"].value})
+        client.api("post", "/email/verification/resend/", {"email": "fartun@mail.so"})
+        client.api("post", "/email/confirm/", {"token": token + "x"})  # tampered
+        client.api("post", "/email/confirm/", {"token": token})
+        client.login_api("fartun@mail.so")
         secrets_seen.update({client.cookies["sessionid"].value, client.cookies["csrftoken"].value})
         client.api("post", "/logout/")
+        client.api("post", "/register/", {"firstName": "Fartun", "lastName": "Mohamud", "email": "fartun@mail.so",
+                                          "password": PASSWORD, "passwordConfirm": PASSWORD, "acceptTerms": True})
 
         BrowserClient().login_api("fartun@mail.so", "Wrong-Passw0rd!")
         BrowserClient().login_api("Typo-In-Email-Passw0rd@mail.so", "Typo-In-Email-Passw0rd")  # unknown account

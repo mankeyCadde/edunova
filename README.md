@@ -63,7 +63,8 @@ listed in `BACKEND_PROGRESS.md` §10 and §13.
 ## Production
 
 Example files are in `backend/deploy/`: `nginx.conf.example`, `edunova.service.example` (systemd + gunicorn),
-`env.production.example` and `crontab.example`.
+`env.production.example` and `crontab.example`. For PythonAnywhere use `env.pythonanywhere.example` instead of
+`env.production.example` (one proxy, no background email threads, Gmail SMTP on free accounts).
 
 1. `pip install -r requirements-prod.txt` (adds gunicorn).
 2. Create the environment from `env.production.example`: `DJANGO_SETTINGS_MODULE=config.settings.prod`, a new

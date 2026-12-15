@@ -28,47 +28,48 @@ CATEGORIES = [
     ("math", "Mathematics", "bi-calculator", "c-violet"),
 ]
 
-# (data.js id, title, category, level, instructor key, price, colour, icon, featured, updated, short description, modules)
+# (data.js id, title, category, level, instructor key, colour, icon, featured, updated, short description, modules)
+# Every course is free (U137): no price.
 COURSES = [
-    (1, "Complete Web Development Bootcamp: HTML, CSS & JavaScript", "web", "Beginner", "i1", 49, "c-blue", "bi-code-slash", True, "2026-11-02",
+    (1, "Complete Web Development Bootcamp: HTML, CSS & JavaScript", "web", "Beginner", "i1", "c-blue", "bi-code-slash", True, "2026-11-02",
      "Go from zero to a confident front-end developer. Build 12 real projects using semantic HTML5, modern CSS (Flexbox, Grid), responsive design, and vanilla JavaScript.", None),
-    (2, "Python for Data Analysis with Pandas & NumPy", "data", "Intermediate", "i2", 59, "c-indigo", "bi-bar-chart-line", True, "2026-10-18",
+    (2, "Python for Data Analysis with Pandas & NumPy", "data", "Intermediate", "i2", "c-indigo", "bi-bar-chart-line", True, "2026-10-18",
      "Clean, analyze and visualize real-world datasets. Learn Pandas, NumPy and Matplotlib through practical case studies from business and public health.",
      ["Python Data Toolkit", "Cleaning Real Datasets", "Grouping & Aggregation", "Visualizing Results"]),
-    (3, "UI/UX Design Fundamentals with Figma", "design", "Beginner", "i3", 0, "c-rose", "bi-palette", True, "2026-11-20",
+    (3, "UI/UX Design Fundamentals with Figma", "design", "Beginner", "i3", "c-rose", "bi-palette", True, "2026-11-20",
      "Learn user research, wireframing, prototyping and visual design. Design a complete mobile app in Figma and build a portfolio-ready case study.",
      ["Design Thinking & Research", "Wireframing", "Visual Design in Figma", "Prototyping & Testing"]),
-    (4, "Ethical Hacking & Network Security Essentials", "security", "Advanced", "i4", 79, "c-slate", "bi-shield-lock", True, "2026-09-27",
+    (4, "Ethical Hacking & Network Security Essentials", "security", "Advanced", "i4", "c-slate", "bi-shield-lock", True, "2026-09-27",
      "Understand how attackers think. Practice reconnaissance, vulnerability scanning, and defense techniques in safe, legal lab environments.",
      ["Lab Setup & Ethics", "Reconnaissance", "Vulnerability Scanning", "Defense & Hardening"]),
-    (5, "Digital Marketing & Entrepreneurship", "business", "Beginner", "i5", 29, "c-amber", "bi-megaphone", False, "2026-08-11",
+    (5, "Digital Marketing & Entrepreneurship", "business", "Beginner", "i5", "c-amber", "bi-megaphone", False, "2026-08-11",
      "Launch and grow a small business online. Covers branding, social media marketing, SEO basics and building a simple business plan.",
      ["Branding Basics", "Social Media Marketing", "SEO Essentials", "Your Business Plan"]),
-    (6, "Flutter & Dart: Build iOS and Android Apps", "mobile", "Intermediate", "i6", 69, "c-teal", "bi-phone", True, "2026-11-14",
+    (6, "Flutter & Dart: Build iOS and Android Apps", "mobile", "Intermediate", "i6", "c-teal", "bi-phone", True, "2026-11-14",
      "Build beautiful cross-platform mobile apps with Flutter. Learn widgets, state management, REST APIs and publishing to the app stores.",
      ["Dart Foundations", "Widgets & Layouts", "State Management", "APIs & Publishing"]),
-    (7, "Machine Learning A–Z: Theory and Practice", "data", "Advanced", "i2", 89, "c-violet", "bi-cpu", False, "2026-10-30",
+    (7, "Machine Learning A–Z: Theory and Practice", "data", "Advanced", "i2", "c-violet", "bi-cpu", False, "2026-10-30",
      "Master regression, classification, clustering and neural networks with scikit-learn. Every algorithm is explained visually before you code it.",
      ["Regression", "Classification", "Clustering", "Neural Networks"]),
-    (8, "Academic English: Writing & Presentation Skills", "language", "Beginner", "i5", 0, "c-emerald", "bi-translate", False, "2026-07-21",
+    (8, "Academic English: Writing & Presentation Skills", "language", "Beginner", "i5", "c-emerald", "bi-translate", False, "2026-07-21",
      "Write clear research papers and deliver confident presentations. Ideal for university students preparing their graduation projects.",
      ["Academic Writing Style", "Structuring a Paper", "Citations & Sources", "Presenting with Confidence"]),
-    (9, "JavaScript Advanced Concepts & Async Programming", "web", "Advanced", "i1", 59, "c-sky", "bi-braces", False, "2026-11-05",
+    (9, "JavaScript Advanced Concepts & Async Programming", "web", "Advanced", "i1", "c-sky", "bi-braces", False, "2026-11-05",
      "Closures, prototypes, the event loop, promises and async/await explained clearly with interactive exercises and interview questions.",
      ["Scope & Closures", "Prototypes & Classes", "The Event Loop", "Promises & Async/Await"]),
-    (10, "Statistics & Probability for Beginners", "math", "Beginner", "i2", 19, "c-violet", "bi-calculator", False, "2026-06-15",
+    (10, "Statistics & Probability for Beginners", "math", "Beginner", "i2", "c-violet", "bi-calculator", False, "2026-06-15",
      "Build intuition for probability, distributions, hypothesis testing and confidence intervals with simple real-life examples.",
      ["Describing Data", "Probability Basics", "Distributions", "Hypothesis Testing"]),
-    (11, "Responsive Web Design with Bootstrap 5", "web", "Beginner", "i6", 0, "c-indigo", "bi-bootstrap", False, "2026-10-02",
+    (11, "Responsive Web Design with Bootstrap 5", "web", "Beginner", "i6", "c-indigo", "bi-bootstrap", False, "2026-10-02",
      "Build professional responsive layouts fast with the Bootstrap 5 grid, components and utilities. Includes three complete landing pages.",
      ["The Bootstrap Grid", "Components", "Utilities & Customizing", "Landing Page Projects"]),
-    (12, "Project Management Professional Essentials", "business", "Intermediate", "i5", 39, "c-orange", "bi-kanban", False, "2026-09-09",
+    (12, "Project Management Professional Essentials", "business", "Intermediate", "i5", "c-orange", "bi-kanban", False, "2026-09-09",
      "Plan, execute and close projects successfully. Learn Agile, Scrum, risk management and stakeholder communication.",
      ["Project Lifecycle", "Agile & Scrum", "Risk Management", "Stakeholder Communication"]),
-    (13, "Advanced Figma: Design Systems & Prototyping", "design", "Advanced", "i3", 49, "c-rose", "bi-grid-1x2", False, "2026-11-25",
+    (13, "Advanced Figma: Design Systems & Prototyping", "design", "Advanced", "i3", "c-rose", "bi-grid-1x2", False, "2026-11-25",
      "Create scalable design systems with variables, components and auto layout, then build advanced interactive prototypes.",
      ["Variables & Tokens", "Components & Variants", "Auto Layout", "Advanced Prototyping"]),
-    (14, "SQL & Database Design from Scratch", "data", "Beginner", "i1", 39, "c-blue", "bi-database", False, "2026-10-22",
+    (14, "SQL & Database Design from Scratch", "data", "Beginner", "i1", "c-blue", "bi-database", False, "2026-10-22",
      "Design normalized databases and write powerful SQL queries. Practice with MySQL and PostgreSQL on realistic datasets.",
      ["Relational Thinking", "Writing SQL Queries", "Normalization", "Joins & Reporting"]),
 ]
@@ -206,18 +207,18 @@ def _seed_resources(ctx, course):
 # Phase 6: courses in other workflow states (instructor.js "myCourses" and the admin approval queue).
 # The prototype's queue also lists an AWS course by Yusuf Warsame, but he is a *pending* instructor who
 # cannot submit courses, so it is not seeded.
-# (id, title, category, level, instructor, price, colour, icon, status, short description, modules)
+# (id, title, category, level, instructor, colour, icon, status, short description, modules)
 WORKFLOW_COURSES = [
-    (201, "Node.js & Express: Build REST APIs", "web", "Intermediate", "i1", 49, "c-emerald", "bi-hdd-network", "draft",
+    (201, "Node.js & Express: Build REST APIs", "web", "Intermediate", "i1", "c-emerald", "bi-hdd-network", "draft",
      "Build secure REST APIs with Node.js, Express and a database, from routing to authentication.",
      ["Node.js Basics", "Express Routing"]),
-    (202, "TypeScript Fundamentals", "web", "Beginner", "i1", 29, "c-sky", "bi-filetype-tsx", "pending",
+    (202, "TypeScript Fundamentals", "web", "Beginner", "i1", "c-sky", "bi-filetype-tsx", "pending",
      "Add type safety to your JavaScript projects with TypeScript, from basic types to generics.",
      ["Types and Interfaces", "Generics in Practice"]),
-    (102, "Somali Language for Beginners", "language", "Beginner", "i5", 0, "c-emerald", "bi-translate", "pending",
+    (102, "Somali Language for Beginners", "language", "Beginner", "i5", "c-emerald", "bi-translate", "pending",
      "Learn everyday Somali: greetings, numbers, family words and simple conversations.",
      ["Greetings and Introductions", "Everyday Conversations"]),
-    (103, "React Native Crash Course", "mobile", "Intermediate", "i6", 59, "c-teal", "bi-phone", "pending",
+    (103, "React Native Crash Course", "mobile", "Intermediate", "i6", "c-teal", "bi-phone", "pending",
      "Build a cross-platform mobile app with React Native, navigation and a REST API backend.",
      ["React Native Setup", "Navigation and Data"]),
 ]
@@ -226,14 +227,14 @@ WORKFLOW_COURSES = [
 def _seed_workflow_courses(ctx, categories):
     from django.utils import timezone
 
-    for data_id, title, cat, level, inst, price, color, icon, status, short, modules in WORKFLOW_COURSES:
+    for data_id, title, cat, level, inst, color, icon, status, short, modules in WORKFLOW_COURSES:
         category = categories[cat]
         course, created = Course.objects.update_or_create(
             id=data_id,
             defaults={
                 "slug": slugify(title)[:140], "title": title, "subtitle": short,
                 "description": long_description(short, category.name), "category": category, "level": level,
-                "instructor": ctx.users[inst], "price": price, "color": color, "icon": icon, "language": "English",
+                "instructor": ctx.users[inst], "color": color, "icon": icon, "language": "English",
                 "objectives": default_objectives(category.name)[:4], "requirements": ["A computer with an internet connection"],
                 "status": status, "is_featured": False, "published_at": None,
                 "submitted_at": timezone.now() if status == "pending" else None,
@@ -251,7 +252,7 @@ def run(ctx):
             slug=slug, defaults={"name": name, "icon": icon, "color": color, "order": order})
         ctx.count("categories", created)
 
-    for data_id, title, cat, level, inst, price, color, icon, featured, updated, short, modules in COURSES:
+    for data_id, title, cat, level, inst, color, icon, featured, updated, short, modules in COURSES:
         category = categories[cat]
         updated_on = datetime.fromisoformat(updated).date()
         # The prototype's ids are kept as primary keys, so links like course-details.html?id=3 match.
@@ -259,7 +260,7 @@ def run(ctx):
             id=data_id,
             defaults={
                 "slug": slugify(title)[:140], "title": title, "subtitle": short, "description": long_description(short, category.name),
-                "category": category, "level": level, "instructor": ctx.users[inst], "price": price,
+                "category": category, "level": level, "instructor": ctx.users[inst],
                 "color": color, "icon": icon, "language": "English",
                 "objectives": BOOTCAMP_OBJECTIVES if data_id == 1 else default_objectives(category.name),
                 "requirements": BOOTCAMP_REQUIREMENTS if data_id == 1 else [
@@ -291,7 +292,6 @@ def _seed_pending_changes(ctx):
     revisions.propose_basics(course, {
         "title": "JavaScript Advanced Concepts: Async, Closures & Modules",
         "subtitle": "Master closures, the event loop, promises, async/await and ES modules with real projects.",
-        "price": 49,
     }, amina)
     revisions.submit(course, amina)
     ctx.count("course changes", True)

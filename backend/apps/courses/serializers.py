@@ -54,7 +54,6 @@ class CourseListSerializer(serializers.ModelSerializer):
     rating = serializers.SerializerMethodField(help_text="Average rating, or null while there are no reviews.")
     reviews = serializers.IntegerField(source="rating_count")
     students = serializers.IntegerField(source="students_count")
-    price = serializers.FloatField()
     featured = serializers.BooleanField(source="is_featured")
     updated = serializers.DateField(source="content_updated_on")
     thumbnail_url = serializers.SerializerMethodField()
@@ -62,7 +61,7 @@ class CourseListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Course
         fields = ("id", "slug", "title", "description", "category", "category_name", "level", "instructor",
-                  "instructor_info", "hours", "lessons", "rating", "reviews", "students", "price", "color", "icon",
+                  "instructor_info", "hours", "lessons", "rating", "reviews", "students", "color", "icon",
                   "thumbnail_url", "featured", "updated")
 
     def get_rating(self, course) -> float | None:

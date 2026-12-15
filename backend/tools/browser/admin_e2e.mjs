@@ -278,11 +278,12 @@ try {
   check('settings: domains normalised', JSON.stringify((await api('GET', '/admin/settings/')).data.allowedEmailDomains) === '["example.com","simad.edu.so"]');
   await fill('[aria-label="Allowed email domains"]', ''); await waitToast('Any email domain can sign up.');
   await click('[data-bs-target="#s-general"]'); await sleep(300);
-  await fill('#sEmail', 'help@edunova.so'); await fill('#sCurrency', 'KES');
+  check('settings: no currency setting (every course is free, U137)', !(await ev(`!!document.getElementById('sCurrency')`)));
+  await fill('#sEmail', 'help@edunova.so');
   await click('#s-general [type=submit]');
   await waitToast('General settings saved.');
   const s1 = (await api('GET', '/admin/settings/')).data;
-  check('settings: general form saved', s1.supportEmail === 'help@edunova.so' && s1.currency === 'KES');
+  check('settings: general form saved', s1.supportEmail === 'help@edunova.so' && !('currency' in s1));
   await click('[data-bs-target="#s-maintenance"]'); await sleep(300);
   await click('#maintenance'); await confirmModal();
   await waitToast('Maintenance mode is on.');

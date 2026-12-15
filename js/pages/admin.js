@@ -293,7 +293,7 @@ function reviewModal(r) {
     el.className = 'modal fade';
     el.tabIndex = -1;
     el.id = 'reviewModal';
-    const meta = `${LMS.esc(r.instructor?.name || '')} · ${LMS.esc(r.category?.name || '')} · ${LMS.esc(r.level)} · ${r.price ? '$' + r.price : 'Free'}`;
+    const meta = `${LMS.esc(r.instructor?.name || '')} · ${LMS.esc(r.category?.name || '')} · ${LMS.esc(r.level)}`;
     const curriculum = (r.curriculum || []).map((m, i) => `<div class="small fw-semibold mt-2">Module ${i + 1}: ${LMS.esc(m.title)}</div>
         ${m.lessons.map(l => `<div class="small text-muted ps-3">• ${LMS.esc(l.title)} <span class="small-xs">(${LMS.esc(l.type)}${l.duration ? ', ' + LMS.esc(l.duration) : ''}${l.isPreview ? ', preview' : ''})</span></div>`).join('')}`).join('')
       || '<div class="small text-muted">No modules.</div>';
@@ -507,27 +507,24 @@ function courses() {
 
 /* ---- Reports ----------------------------------------------------------------- */
 function reports() {
-  // Phase 13: /admin/reports/?months=. Revenue = real payments only (none yet → $0, §4.9); simulated
-  // purchases are reported apart (tile tooltip, CSV column "Simulated sales (not revenue)").
+  // Phase 13: /admin/reports/?months=. Every course is free (U137): no revenue; course completions instead.
   const $ = (id) => document.getElementById(id);
-  ['rpUsers', 'rpEnroll', 'rpCerts', 'rpRevenue'].forEach(id => { $(id).textContent = '—'; });
-  const money = (v) => '$' + LMS.fmtK(v);
+  ['rpUsers', 'rpEnroll', 'rpCerts', 'rpCompletions'].forEach(id => { $(id).textContent = '—'; });
   const draw = (d) => {
     const labels = d.perMonth.map(m => LMS.fmtDate(m.month, { month: 'short' }));
     $('rpUsers').textContent = LMS.fmt(d.totals.users);
     $('rpEnroll').textContent = LMS.fmt(d.totals.enrollments);
     $('rpCerts').textContent = LMS.fmt(d.totals.certificates);
-    $('rpRevenue').textContent = money(d.totals.revenue);
-    $('rpRevenue').title = `Real revenue from payments. Simulated purchases (not revenue): $${LMS.fmt(d.totals.simulatedSales)} in ${d.totals.simulatedSalesCount} enrollment${d.totals.simulatedSalesCount === 1 ? '' : 's'}.`;
+    $('rpCompletions').textContent = LMS.fmt(d.totals.completions);
     LMS.charts.line($('rpUserChart'), { labels, values: d.perMonth.map(m => m.users), unit: ' new users' });
-    LMS.charts.bar($('rpRevenueChart'), { labels, values: d.perMonth.map(m => m.revenue), format: money });
+    LMS.charts.bar($('rpCompletionChart'), { labels, values: d.perMonth.map(m => m.completions), unit: ' completions', format: v => LMS.fmt(v) });
     const cats = d.categories.filter(c => c.enrollments > 0);
     if (cats.length) LMS.charts.hbars($('rpCategories'), cats.map(c => ({ label: c.name, value: c.percent })), { format: v => v + '%' });
     else $('rpCategories').innerHTML = LMS.ui.empty({ icon: 'bi-pie-chart', title: 'No enrollments in this period' });
     $('rpTop').innerHTML = d.topCourses.length ? d.topCourses.map((c, i) => `<tr><td class="small text-muted">${i + 1}</td>
       <td><div class="fw-semibold small text-truncate" style="max-width:280px">${LMS.esc(c.title)}</div><div class="small-xs text-muted">${LMS.esc(c.instructor)}</div></td>
       <td class="small">${LMS.fmt(c.students)}</td><td class="hide-mobile small">${c.rating == null ? '—' : `<i class="bi bi-star-fill text-warning me-1"></i>${c.rating.toFixed(1)}`}</td>
-      <td class="small fw-semibold" ${c.price ? `title="Simulated purchases (not revenue): $${LMS.fmt(c.simulatedSales)}"` : ''}>${c.price ? money(c.revenue) : 'Free'}</td></tr>`).join('')
+      <td class="small fw-semibold">${LMS.fmt(c.completed)}</td></tr>`).join('')
       : `<tr><td colspan="5" class="small text-muted">No published courses yet.</td></tr>`;
   };
   const load = () => LMS.api.getReports($('rpRange').value).then(draw)
@@ -557,8 +554,7 @@ function settings() {
   const NUMBERS = { 'Default pass mark': 'defaultPassMark', 'Late penalty': 'latePenaltyPercent', 'Minimum password length': 'minPasswordLength' };
   // The selects show the same labels as the server's choices; give each option the server's value.
   const OPTION_VALUES = {
-    sTz: { 'Africa/Mogadishu (EAT, UTC+3)': 'Africa/Mogadishu', 'Africa/Nairobi (EAT, UTC+3)': 'Africa/Nairobi', 'UTC': 'UTC' },
-    sCurrency: { 'USD ($)': 'USD', 'SOS (Sh.So.)': 'SOS', 'KES (KSh)': 'KES' }
+    sTz: { 'Africa/Mogadishu (EAT, UTC+3)': 'Africa/Mogadishu', 'Africa/Nairobi (EAT, UTC+3)': 'Africa/Nairobi', 'UTC': 'UTC' }
   };
   Object.entries(OPTION_VALUES).forEach(([id, map]) => [...$(id).options].forEach(o => { o.value = map[o.text.trim()] || o.text; }));
   const timeout = byLabel('Session timeout');
@@ -568,12 +564,12 @@ function settings() {
   const mm = $('maintenance');
   let current = {};
 
-  const controls = () => [...document.querySelectorAll('[data-setting]:not([data-setting="2FA for staff"]), #maintenance, #sName, #sEmail, #sLang, #sTz, #sCurrency, #sDesc, #smtpHost, #smtpPort, #smtpUser, #smtpFrom, [type="submit"]'),
+  const controls = () => [...document.querySelectorAll('[data-setting]:not([data-setting="2FA for staff"]), #maintenance, #sName, #sEmail, #sLang, #sTz, #sDesc, #smtpHost, #smtpPort, #smtpUser, #smtpFrom, [type="submit"]'),
     domains, timeout, ...Object.keys(NUMBERS).map(byLabel)];
   const fill = (s) => {
     current = s;
     $('sName').value = s.siteName; $('sEmail').value = s.supportEmail; $('sLang').value = s.defaultLanguage;
-    $('sTz').value = s.timezone; $('sCurrency').value = s.currency; $('sDesc').value = s.seoDescription;
+    $('sTz').value = s.timezone; $('sDesc').value = s.seoDescription;
     document.querySelectorAll('[data-setting]').forEach(sw => {
       const key = SWITCHES[sw.dataset.setting];
       if (key) sw.checked = !!s[key];
@@ -696,7 +692,7 @@ function settings() {
   };
   generalForm.onValid = submitForm(generalForm, () => ({
     siteName: $('sName').value.trim(), supportEmail: $('sEmail').value.trim(), defaultLanguage: $('sLang').value,
-    timezone: $('sTz').value, currency: $('sCurrency').value, seoDescription: $('sDesc').value.trim()
+    timezone: $('sTz').value, seoDescription: $('sDesc').value.trim()
   }), { siteName: '#sName', supportEmail: '#sEmail', seoDescription: '#sDesc' }, 'General settings saved.');
   emailForm.onValid = submitForm(emailForm, () => ({
     smtpHost: $('smtpHost').value.trim(), smtpPort: +$('smtpPort').value, smtpUsername: $('smtpUser').value.trim(), smtpFromName: $('smtpFrom').value.trim()

@@ -25,6 +25,8 @@ const path = () => page.eval('location.pathname');
 const session = () => page.eval(`fetch('/api/v1/auth/session/', {credentials: 'same-origin'}).then(r => r.json())`);
 const waitPath = (p, t = 15000) => page.waitFor(`location.pathname === ${JSON.stringify(p)}`, t);
 const lastCode = () => [...readFileSync(serverLog, 'utf8').matchAll(/code is: (\d{6})/g)].pop()?.[1];
+// U127: confirmation links from the console email backend (the token stays URL-encoded, as in the email).
+const lastLink = () => [...readFileSync(serverLog, 'utf8').matchAll(/verify-email\.html\?token=(\S+)/g)].pop()?.[1];
 
 async function loginViaForm(email, pw, query = '') {
   await page.goto(`${base}/login.html${query}`);
@@ -50,17 +52,59 @@ try {
   check('anonymous dashboard visit redirects to login with next',
     (await page.url()) === '/login.html?next=/student/dashboard.html', await page.url());
 
-  // 2. Register a student through register.html
+  // 1b. Login page (U129): Student / Teacher only, no Admin choice; the choice only steers "Sign up"
+  await page.goto(`${base}/login.html`, { settle: 800 });
+  const roles = await page.eval(`[...document.querySelectorAll('#loginForm input[name=role]')].map(i => i.value).join(',')`);
+  check('login page offers Student and Teacher only (no Admin)', roles === 'student,instructor'
+    && !(await page.eval(`!!document.getElementById('r-admin')`)) && (await page.eval(`document.querySelector('label[for=r-instructor]').innerText.trim()`)) === 'Teacher', roles);
+  await click('#r-instructor');
+  check('no unconnected Google/Microsoft buttons; password needs 8 characters (U135)',
+    !(await page.eval(`!!document.querySelector('[data-social]')`)) && (await page.eval(`document.getElementById('password').minLength`)) === 8);
+  check('choosing Teacher points "Sign up" at the instructor form', (await page.eval(`document.getElementById('signupLink').getAttribute('href')`)) === 'register.html?role=instructor');
+  const dj = await fetch(`${base}/django-admin/login/`, { redirect: 'manual' });
+  check('Django admin login sends visitors to the LMS sign-in (U130)', dj.status === 302 && (dj.headers.get('location') || '') === '/login.html?next=/django-admin/', `${dj.status} ${dj.headers.get('location')}`);
+
+  // 2. Register a student through register.html: confirm the email first (U127), then sign in
   await page.goto(`${base}/register.html`);
   await fill('#firstName', STUDENT.first); await fill('#lastName', STUDENT.last);
   await fill('#regEmail', STUDENT.email.toUpperCase()); await fill('#phone', '+252 61 234 5678');
   await fill('#regPassword', STUDENT.pw); await fill('#regConfirm', STUDENT.pw);
   await page.eval(`document.getElementById('terms').checked = true`);
   await click('#registerForm [type=submit]');
+  await page.waitFor(`(document.getElementById('toastWrap')?.innerText || '').includes('confirmation link')`);
+  await waitPath('/login.html');
+  check('student registration asks to confirm the email and goes to login', true);
+  const firstLink = lastLink();
+  check('a confirmation link was emailed', !!firstLink);
+  await loginViaForm(STUDENT.email, STUDENT.pw);
+  await page.waitFor(`(document.getElementById('toastWrap')?.innerText || '').includes('confirm your email')`);
+  check('unconfirmed student cannot sign in', (await path()) === '/login.html' && !(await session()).authenticated);
+  // "Didn't receive your confirmation email?" -> the resend form (same answer for any address)
+  await page.goto(`${base}/login.html`, { settle: 600 });
+  await click('a[href="verify-email.html"]');
+  await page.waitFor(`location.pathname === '/verify-email.html' && !document.getElementById('confirmResend').classList.contains('d-none')`);
+  await fill('#resendEmail', 'nobody.at.all@example.com');
+  await click('#resendForm [type=submit]');
+  await page.waitFor(`!document.getElementById('resendDone').classList.contains('d-none')`);
+  check('resend form answers without revealing whether the account exists', (await page.eval(`document.getElementById('resendDone').innerText`)).includes('If an account with this address'));
+  // A tampered link: "can't be used" + the resend form
+  await page.goto(`${base}/verify-email.html?token=${firstLink.slice(0, -3)}abc`);
+  await page.waitFor(`!document.getElementById('confirmFailed').classList.contains('d-none')`);
+  check('tampered link is refused and offers a new link', (await page.eval(`document.getElementById('confirmFailedText').innerText`)).includes('not valid')
+    && !(await page.eval(`document.getElementById('confirmResend').classList.contains('d-none')`)));
+  // The real link confirms; opening it again says it was already used
+  await page.goto(`${base}/verify-email.html?token=${firstLink}`);
+  await page.waitFor(`!document.getElementById('confirmDone').classList.contains('d-none')`);
+  check('confirmation link confirms the email', (await page.eval(`document.getElementById('confirmDoneText').innerText`)).includes('confirmed'));
+  check('the token leaves the address bar', (await page.url()) === '/verify-email.html', await page.url());
+  await page.goto(`${base}/verify-email.html?token=${firstLink}`);
+  await page.waitFor(`!document.getElementById('confirmDone').classList.contains('d-none')`);
+  check('a used link says it was already used', (await page.eval(`document.querySelector('#confirmDone h1').innerText`)) === 'Link already used');
+  await loginViaForm(STUDENT.email, STUDENT.pw);
   await waitPath('/student/dashboard.html');
   await page.settle(1200);
   const sidebarName = await page.eval(`document.querySelector('#sidebar .sidebar-footer .fw-semibold')?.innerText`);
-  check('student registration lands on student dashboard', true);
+  check('confirmed student signs in and lands on the student dashboard', true);
   check('sidebar shows the real signed-in user', sidebarName === 'Fartun Mohamud', sidebarName);
   check('"Switch demo role" hidden for real sessions', !(await page.eval(`document.body.innerHTML.includes('Switch demo role')`)));
   let s = await session();
@@ -83,15 +127,16 @@ try {
   await page.goto(`${base}/student/dashboard.html`);
   check('dashboard is guarded again after logout', (await path()) === '/login.html');
 
-  // 6. Duplicate email shows the server error under the email field
+  // 6. Duplicate email (U127): the same answer as a new sign-up (no account discovery); the owner gets a notice
   await page.goto(`${base}/register.html`);
   await fill('#firstName', 'Dup'); await fill('#lastName', 'User'); await fill('#regEmail', STUDENT.email);
-  await fill('#regPassword', STUDENT.pw); await fill('#regConfirm', STUDENT.pw);
+  await fill('#regPassword', 'Other-Str0ng-Pass!'); await fill('#regConfirm', 'Other-Str0ng-Pass!');
   await page.eval(`document.getElementById('terms').checked = true`);
   await click('#registerForm [type=submit]');
-  await page.waitFor(`document.getElementById('regEmail').validationMessage.includes('already exists')`);
-  const fb = await page.eval(`document.getElementById('regEmail').parentElement.querySelector('.invalid-feedback').innerText`);
-  check('duplicate email error appears in the existing invalid-feedback element', fb.includes('already exists'), fb);
+  await page.waitFor(`(document.getElementById('toastWrap')?.innerText || '').includes('confirmation link')`);
+  await waitPath('/login.html');
+  check('duplicate email gets the normal "confirm your email" answer', true);
+  check('the existing owner is told by email', readFileSync(serverLog, 'utf8').includes('Someone tried to create an EduNova account'));
 
   // 7. Wrong password -> generic toast, stays on login page
   await loginViaForm(STUDENT.email, 'Wrong-Passw0rd!!');

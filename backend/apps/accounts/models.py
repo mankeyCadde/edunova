@@ -80,6 +80,9 @@ class User(AbstractUser):
     program = models.CharField(max_length=150, blank=True)
 
     email_verified = models.BooleanField(default=False)
+    # When email_verified last changed (either way). Confirmation links issued before this moment are void (U134),
+    # so an old link can't re-confirm an address that an administrator has un-confirmed. Set by save().
+    email_verified_changed_at = models.DateTimeField(null=True, blank=True, editable=False)
     last_seen_at = models.DateTimeField(null=True, blank=True)
 
     # Brute-force protection (used from Phase 2)
@@ -131,9 +134,27 @@ class User(AbstractUser):
         if not self.avatar_color:
             self.avatar_color = color_for(self.get_full_name() or self.email)
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._loaded_email_verified = instance.__dict__.get("email_verified")  # None when deferred
+        return instance
+
+    def _track_email_verified(self, update_fields):
+        """Stamp email_verified_changed_at when a save changes email_verified (U134). Queryset .update() bypasses
+        this; application code never changes email_verified that way."""
+        if update_fields is not None and "email_verified" not in update_fields:
+            return update_fields
+        loaded = getattr(self, "_loaded_email_verified", None)
+        if self._state.adding or loaded is None or loaded == self.email_verified:
+            return update_fields
+        self.email_verified_changed_at = timezone.now()
+        self._loaded_email_verified = self.email_verified
+        return None if update_fields is None else set(update_fields) | {"email_verified_changed_at"}
+
     def save(self, *args, **kwargs):
         self._sync_derived_fields()
-        update_fields = kwargs.get("update_fields")
+        update_fields = self._track_email_verified(kwargs.get("update_fields"))
         if update_fields is not None:
             # Keep derived columns consistent even on partial saves.
             kwargs["update_fields"] = set(update_fields) | set(self.SYNCED_FIELDS)

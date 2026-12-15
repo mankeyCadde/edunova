@@ -183,7 +183,6 @@ class AdminReportsCsvView(APIView):
         audit(AuditLog.Action.REPORT_EXPORTED, request=request, target_type="report", target_id="platform",
               target_repr="Platform report (CSV)", metadata={"months": data["months"]})
         return csv.response("edunova-report.csv",
-                            ["Month", "New users", "Enrollments", "Certificates issued", "Revenue (USD)",
-                             "Simulated sales (not revenue)"],
+                            ["Month", "New users", "Enrollments", "Certificates issued", "Course completions"],
                             [[r["month"].strftime("%Y-%m"), r["users"], r["enrollments"], r["certificates"],
-                              r["revenue"], r["simulated_sales"]] for r in data["per_month"]])
+                              r["completions"]] for r in data["per_month"]])

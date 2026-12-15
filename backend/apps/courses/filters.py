@@ -1,10 +1,11 @@
 """Catalog filters (Phase 4). Parameter names and values match courses.html / catalog.js:
 
     ?search=  &category=web&category=data (or category=web,data)  &level=Beginner
-    &price=all|free|paid  &minRating=4.5  &featured=true  &instructor=<id>
-    &sort=popular|rating|newest|price-asc|price-desc  &page=  &pageSize=
+    &minRating=4.5  &featured=true  &instructor=<id>
+    &sort=popular|rating|newest  &page=  &pageSize=
 
 Invalid values are rejected with 400 (never silently ignored).
+Every course is free (U137): there is no price filter or price sort.
 """
 import django_filters
 from django.db.models import F
@@ -15,8 +16,6 @@ SORTS = {
     "popular": ("-students_count", "-published_at", "-id"),
     "rating": (F("rating_avg").desc(nulls_last=True), "-rating_count", "-id"),
     "newest": ("-published_at", "-id"),
-    "price-asc": ("price", "-published_at", "-id"),
-    "price-desc": ("-price", "-published_at", "-id"),
 }
 
 
@@ -30,7 +29,6 @@ class CommaMultipleFilter(django_filters.BaseInFilter, django_filters.CharFilter
 class CourseFilter(django_filters.FilterSet):
     category = CommaMultipleFilter(field_name="category__slug", lookup_expr="in")
     level = django_filters.MultipleChoiceFilter(choices=Course.Level.choices)
-    price = django_filters.ChoiceFilter(choices=[("all", "All"), ("free", "Free"), ("paid", "Paid")], method="filter_price")
     minRating = django_filters.NumberFilter(field_name="rating_avg", lookup_expr="gte", min_value=0, max_value=5)
     featured = django_filters.BooleanFilter(field_name="is_featured")
     instructor = django_filters.NumberFilter(field_name="instructor_id")
@@ -46,13 +44,6 @@ class CourseFilter(django_filters.FilterSet):
             data = data.copy()
             data["category"] = ",".join(data.getlist("category"))
         super().__init__(data, *args, **kwargs)
-
-    def filter_price(self, qs, name, value):
-        if value == "free":
-            return qs.filter(price=0)
-        if value == "paid":
-            return qs.filter(price__gt=0)
-        return qs
 
     def filter_sort(self, qs, name, value):
         return qs.order_by(*SORTS[value])

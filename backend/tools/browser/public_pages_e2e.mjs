@@ -118,21 +118,25 @@ try {
   await setFilter(`document.getElementById('cat-web').checked = false; document.getElementById('lvl-a').checked = true`); await settled();
   const adv = (await api('/courses/?level=Advanced&pageSize=50')).count;
   check('catalog: level filter', (await text('#resultCount')).includes(`${adv} course`), await text('#resultCount'));
-  await setFilter(`document.getElementById('lvl-a').checked = false; document.getElementById('pr-free').checked = true`); await settled();
-  const free = (await api('/courses/?price=free&pageSize=50')).count;
-  check('catalog: free filter', (await text('#resultCount')).includes(`${free} course`) && (await page.eval(`[...document.querySelectorAll('#courseGrid .price')].every(e => e.innerText === 'Free')`)));
-  await setFilter(`document.getElementById('pr-all').checked = true; document.getElementById('rt-48').checked = true`); await settled();
+  // U137: every course is free: no price filter or price sort, and every card says "Free" (no currency)
+  check('catalog: no price filter or price sort; every card is "Free"', !(await page.eval(`!!document.querySelector('input[name="price"]')`))
+    && !(await page.eval(`[...document.getElementById('sortSelect').options].some(o => o.value.startsWith('price'))`))
+    && (await page.eval(`[...document.querySelectorAll('#courseGrid .price')].every(e => e.innerText === 'Free')`))
+    && !(await page.eval(`/[$€£]|USD|KES|SOS/.test(document.getElementById('courseGrid').innerText)`)));
+  await setFilter(`document.getElementById('lvl-a').checked = false; document.getElementById('rt-48').checked = true`); await settled();
   const top = (await api('/courses/?minRating=4.8&pageSize=50')).count;
   check('catalog: 4.8+ rating filter matches the API (review-based ratings)', top > 0 && (await text('#resultCount')).includes(`${top} course`), `${top} / ${await text('#resultCount')}`);
-  await setFilter(`document.getElementById('rt-48').checked = false; document.getElementById('lvl-a').checked = true; document.getElementById('pr-free').checked = true`); await settled();
-  const none = (await api('/courses/?level=Advanced&price=free&pageSize=50')).count;
+  await setFilter(`document.getElementById('rt-48').checked = false`); await settled();
+  await page.eval(`(() => { const s = document.getElementById('searchInput'); s.value = 'zz-no-such-course'; s.dispatchEvent(new Event('input')); return true; })()`);
+  await page.waitFor(`document.getElementById('courseGrid').innerText.includes('No courses found')`).catch(() => {});
+  const none = (await api('/courses/?search=zz-no-such-course&pageSize=50')).count;
   check('catalog: filters with no match show the empty state', none === 0 && (await text('#courseGrid')).includes('No courses found'), none);
   await page.eval(`document.getElementById('emptyClear').click(), true`); await settled();
   check('catalog: "Clear all filters" in the empty state restores all courses', (await text('#resultCount')).includes(`${all.count} course`));
 
-  await page.eval(`(() => { const s = document.getElementById('sortSelect'); s.value = 'price-desc'; s.dispatchEvent(new Event('change')); return true; })()`); await settled();
-  const prices = await page.eval(`[...document.querySelectorAll('#courseGrid .price')].map(e => e.innerText === 'Free' ? 0 : +e.innerText.replace(/[^0-9.]/g, ''))`);
-  check('catalog: sort price high to low', prices.every((p, i) => i === 0 || prices[i - 1] >= p) && prices[0] === Math.max(...all.results.map(c => c.price)), prices.join(','));
+  await page.eval(`(() => { const s = document.getElementById('sortSelect'); s.value = 'newest'; s.dispatchEvent(new Event('change')); return true; })()`); await settled();
+  const newest = (await api('/courses/?sort=newest&pageSize=6')).results.map(c => c.title);
+  check('catalog: sort newest first', JSON.stringify(await titles()) === JSON.stringify(newest), (await titles()).join(' | '));
 
   await page.eval(`(() => { const s = document.getElementById('searchInput'); s.value = 'flutter'; s.dispatchEvent(new Event('input')); return true; })()`);
   await page.waitFor(`document.getElementById('resultCount').innerText.includes('1 course')`);
@@ -173,7 +177,7 @@ try {
   check('details: instructor box (real stats, bio, review-based rating)', (await text('#instructorBox')).includes(c1.instructorInfo.name) && (await text('#instructorBox')).includes(`${ratingText(c1.instructorInfo.rating)} rating`)
     && (await text('#instructorBox')).includes(c1.instructorInfo.bio.slice(0, 30)), (await text('#instructorBox')).replace(/\s+/g, ' '));
   const card = await text('#enrollCard');
-  check('details: enroll card shows real price, lessons, language, quizzes; no invented discount', card.includes(`$${c1.price}`) && !card.includes('% off')
+  check('details: enroll card says "Free" (no price, no gift button), lessons, language, quizzes; no invented discount', card.includes('Free') && !/[$€£]/.test(card) && !card.includes('Gift') && !card.includes('% off')
     && card.includes(`${c1.hours} hours`) && card.includes(String(c1.lessons)) && card.includes(c1.language), card.replace(/\s+/g, ' '));
   await page.waitFor(`document.querySelectorAll('#relatedGrid .course-card').length > 0`);
   check('details: related courses (max 3)', (await count('#relatedGrid .course-card')) === (await api('/courses/1/related/')).length);

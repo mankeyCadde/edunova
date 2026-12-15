@@ -18,6 +18,8 @@ from rest_framework.views import APIView
 from apps.accounts import services
 from apps.accounts.models import InstructorProfile, PasswordResetCode, UserPreferences
 from apps.accounts.permissions import IsInstructor, IsPlatformAdmin, IsStudent
+from apps.core.models import AuditLog, PlatformSettings
+from apps.core.services import clear_platform_settings_cache
 
 User = get_user_model()
 PASSWORD = "Str0ng-Passw0rd!"
@@ -59,6 +61,9 @@ class AuthTestCase(TestCase):
                                                 role=User.Role.INSTRUCTOR, status=User.Status.PENDING)
         self.suspended = User.objects.create_user("ahmed@edunova.so", PASSWORD, first_name="Ahmed", last_name="Abdi",
                                                   status=User.Status.SUSPENDED)
+        User.objects.update(email_verified=True)  # fixture users are existing, confirmed accounts (U127)
+        for u in (self.student, self.instructor, self.lms_admin, self.pending, self.suspended,):
+            u.refresh_from_db()  # the in-memory objects too (a later .save() must not undo it)
         self.client = BrowserClient()
 
     def me_status(self, client=None):
@@ -140,6 +145,23 @@ class LoginTests(AuthTestCase):
         self.assertEqual(wrong.status_code, 400)
         self.assertEqual((wrong.status_code, wrong.json()), (unknown.status_code, unknown.json()))
         self.assertEqual(wrong.json()["detail"], services.INVALID_CREDENTIALS)
+
+    def test_passwords_shorter_than_the_platform_floor_are_refused_before_any_account_check(self):
+        """U135: 8 characters, the same floor as every password the platform accepts (validators.FLOOR)."""
+        known = self.client.login_api(self.student.email, "Short1!")
+        unknown = BrowserClient().login_api("nobody@edunova.so", "Short1!")
+        self.assertEqual(known.status_code, 400)
+        self.assertEqual((known.status_code, known.json()), (unknown.status_code, unknown.json()))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.failed_login_count, 0)  # never reaches authentication
+        self.assertEqual(self.client.login_api(self.student.email).status_code, 200)
+
+    def test_login_page_offers_no_unconnected_sign_in_buttons_and_matches_the_floor(self):
+        from django.conf import settings
+        from apps.accounts.validators import FLOOR
+        page = (settings.FRONTEND_DIR / "login.html").read_text()
+        self.assertNotIn("data-social", page)  # U135: the "Coming soon" Google/Microsoft buttons are gone
+        self.assertIn(f'id="password" placeholder="Enter your password" required minlength="{FLOOR}"', page)
 
     def test_pending_instructor_is_told_only_after_correct_password(self):
         wrong = self.client.login_api(self.pending.email, "Wrong-Passw0rd!")
@@ -279,15 +301,61 @@ class RegisterTests(AuthTestCase):
         self.client.boot()
         return self.client.api("post", "/register/", self.payload(**overrides))
 
-    def test_student_registration_creates_active_student_and_signs_in(self):
+    def set_setting(self, **values):
+        PlatformSettings.objects.filter(pk=1).update(**values)
+        clear_platform_settings_cache()
+
+    def test_student_registration_creates_active_student_who_must_confirm_first(self):
         response = self.register()
         self.assertEqual(response.status_code, 201, response.content)
-        self.assertEqual(response.json()["redirectTo"], "/student/dashboard.html")
+        body = response.json()
+        self.assertEqual((body["redirectTo"], body["user"], body["verificationSent"]), ("/login.html", None, True))
         user = User.objects.get(email="fartun.m@mail.so")
         self.assertEqual((user.role, user.status, user.is_active, user.is_staff), ("student", "active", True, False))
+        self.assertFalse(user.email_verified)
         self.assertEqual(user.phone, "+252 61 234 5678")
         self.assertTrue(UserPreferences.objects.filter(user=user).exists())
+        self.assertEqual(self.me_status(), 401)  # no session until the address is confirmed (U127)
+        self.assertEqual(mail.outbox[-1].to, ["fartun.m@mail.so"])
+        self.assertIn("verify-email.html?token=", mail.outbox[-1].body)
+        blocked = self.client.login_api("fartun.m@mail.so")
+        self.assertEqual((blocked.status_code, blocked.json()["code"]), (403, "email_unverified"))
+
+    def test_without_verification_a_student_is_signed_in_straight_away(self):
+        self.set_setting(require_email_verification=False)
+        response = self.register()
+        self.assertEqual(response.json()["redirectTo"], "/student/dashboard.html")
         self.assertEqual(self.client.get(f"{API}/me/").json()["email"], "fartun.m@mail.so")
+
+    def test_taken_address_gets_the_same_answer_and_the_owner_a_notice(self):
+        """U127: sign-up must not reveal whether an address is registered (while verification is required)."""
+        new = self.register(email="brand.new@mail.so").json()
+        mail.outbox.clear()
+        cache.clear()
+        for role, other in (("student", "brand.new2@mail.so"), ("instructor", "brand.new3@mail.so")):
+            with self.subTest(role=role):  # 4 sign-ups: within the 5/hour limit, and the cooldown stays in the cache
+                taken = self.register(email="STUDENT@edunova.so", role=role)
+                fresh = self.register(email=other, role=role)
+                self.assertEqual(taken.status_code, fresh.status_code)
+                self.assertEqual(taken.json()["detail"].replace("student@edunova.so", "X"),
+                                 fresh.json()["detail"].replace(other, "X"))
+                self.assertEqual({k: v for k, v in taken.json().items() if k != "detail"},
+                                 {k: v for k, v in fresh.json().items() if k != "detail"})
+        self.assertEqual(new["redirectTo"], "/login.html")
+        self.assertEqual(User.objects.filter(email="student@edunova.so").count(), 1)
+        self.student.refresh_from_db()
+        self.assertTrue(self.student.check_password(PASSWORD))  # nothing about the existing account changed
+        notices = [m for m in mail.outbox if m.to == ["student@edunova.so"]]
+        self.assertEqual(len(notices), 1)  # one notice per hour per account, however often it is tried
+        self.assertIn("already exists", notices[0].body)
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.Action.REGISTRATION_REFUSED,
+                                                metadata__reason="email_exists").exists())
+        # Without verification the answer can't hide it (a new student would be signed in), so it says so.
+        self.set_setting(require_email_verification=False)
+        cache.clear()
+        response = self.register(email="student@edunova.so")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("email", response.json()["errors"])
 
     def test_instructor_registration_creates_pending_instructor_without_session(self):
         response = self.register(role="instructor", email="new.teacher@mail.so")
@@ -309,7 +377,7 @@ class RegisterTests(AuthTestCase):
 
     def test_validation_errors_use_frontend_field_names(self):
         cases = [
-            ({"email": "STUDENT@edunova.so"}, "email"),
+            ({"email": "not-an-email"}, "email"),
             ({"password": "password1", "passwordConfirm": "password1"}, "password"),
             ({"password": "Fartun.Mohamud1", "passwordConfirm": "Fartun.Mohamud1"}, "password"),  # similar to name
             ({"passwordConfirm": "Different-Passw0rd!"}, "passwordConfirm"),

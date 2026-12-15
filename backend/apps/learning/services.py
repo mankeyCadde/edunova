@@ -12,7 +12,6 @@ removed). A course taken back to draft/pending/rejected is unavailable to everyo
 managers until it is published again (U51; the versioning plan U43 removes that gap).
 """
 import math
-from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
@@ -28,7 +27,7 @@ from apps.courses.models import Course, Lesson
 from apps.courses.permissions import can_manage_course
 from apps.courses.workflow import Conflict
 
-from .models import Enrollment, LessonProgress, SimulatedPurchase, StudyActivity
+from .models import Enrollment, LessonProgress, StudyActivity
 
 A = AuditLog.Action
 S = Course.Status
@@ -71,44 +70,26 @@ def platform_today():
 
 # --- Enrollment ---------------------------------------------------------------------------------------------------
 
-def _price(value) -> Decimal | None:
-    if value is None or value == "":
-        return None
-    try:
-        return Decimal(str(value)).quantize(Decimal("0.01"))
-    except (InvalidOperation, ValueError):
-        return None
-
-
-def enroll(student, course_id, *, expected_price=None, request=None) -> Enrollment:
-    """Enrol an active student in a published course. Free -> access "free"; paid -> a simulated
-    purchase (no payment, never revenue). `expected_price` (what the page showed) must match the
-    current price, so a price change between viewing and enrolling is never silently accepted."""
+def enroll(student, course_id, *, request=None) -> Enrollment:
+    """Enrol an active student in a published course. Every course is free (U137): no price, no purchase,
+    immediate access. One enrollment per student and course (checked here, enforced by the database)."""
     if not is_active_student(student):
         raise PermissionDenied("Only active student accounts can enroll in courses.")
     course = Course.objects.filter(pk=course_id, status=S.PUBLISHED).first()
     if course is None:
         raise NotFound("Course not found.")
-    if expected_price is not None and _price(expected_price) != course.price:
-        raise Conflict("The price of this course has changed. Reload the page to see the current price.")
     if Enrollment.objects.filter(student=student, course=course).exists():
         raise Conflict("You are already enrolled in this course.")
 
-    paid = course.price > 0
     try:
         with transaction.atomic():
-            enrollment = Enrollment.objects.create(
-                student=student, course=course,
-                access_type=Enrollment.AccessType.SIMULATED if paid else Enrollment.AccessType.FREE,
-            )
-            if paid:
-                SimulatedPurchase.objects.create(enrollment=enrollment, student=student, course=course,
-                                                 list_price=course.price, currency=get_platform_settings().currency)
+            enrollment = Enrollment.objects.create(student=student, course=course,
+                                                   access_type=Enrollment.AccessType.FREE)
             refresh_students_count(course.pk)
     except IntegrityError:  # a concurrent double-click lost the race against the unique constraint
         raise Conflict("You are already enrolled in this course.")
     audit(A.ENROLLMENT_CREATED, request=request, actor=student, target=course,
-          metadata={"access_type": enrollment.access_type, "simulated_price": str(course.price) if paid else None})
+          metadata={"access_type": enrollment.access_type})
     transaction.on_commit(lambda: student_enrolled.send(sender=Enrollment, enrollment=enrollment))
     return enrollment
 

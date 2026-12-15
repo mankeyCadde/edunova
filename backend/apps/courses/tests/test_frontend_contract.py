@@ -21,7 +21,7 @@ FRONTEND = Path(settings.FRONTEND_DIR)
 CONNECTED_PAGES = ["js/pages/home.js", "js/pages/catalog.js", "js/pages/course-details.js"]
 
 CARD_FIELDS = {"id", "title", "description", "category", "categoryName", "level", "instructor", "instructorInfo",
-               "hours", "lessons", "rating", "reviews", "students", "price", "color", "icon", "featured", "updated"}
+               "hours", "lessons", "rating", "reviews", "students", "color", "icon", "featured", "updated"}
 DETAIL_FIELDS = CARD_FIELDS | {"longDescription", "language", "objectives", "requirements", "curriculum", "quizzes",
                                "previewLessons", "status"}
 INSTRUCTOR_FIELDS = {"name", "title", "color", "bio", "expertise", "courses", "students", "rating"}
@@ -37,16 +37,16 @@ class FrontendApiContractTests(TestCase):
                                         role="instructor", bio="Teaches the web.")
         web = Category.objects.create(slug="web", name="Web Development", icon="bi-code-slash", color="c-blue")
         cls.course = Course.objects.create(title="Web Bootcamp", subtitle="Short", description="Long\n\nMore", instructor=inst,
-                                           category=web, price=49, status="published", published_at=timezone.now(),
+                                           category=web, status="published", published_at=timezone.now(),
                                            is_featured=True, objectives=["A"], requirements=["B"])
-        Course.objects.create(title="Second Course", subtitle="Short", instructor=inst, category=web, price=0,
+        Course.objects.create(title="Second Course", subtitle="Short", instructor=inst, category=web,
                               status="published", published_at=timezone.now())  # so "related" has a real card
         module = Module.objects.create(course=cls.course, title="Start", order=1)
         Lesson.objects.create(module=module, title="Welcome", type="video", duration_label="4:12", is_preview=True, order=1)
         Testimonial.objects.create(name="Fartun", role_text="Student", text="Great", rating=5)
 
     def test_course_card_fields(self):
-        for url in ("/api/v1/courses/?sort=price-desc", "/api/v1/courses/?featured=true&pageSize=4"):
+        for url in ("/api/v1/courses/?sort=newest", "/api/v1/courses/?featured=true&pageSize=4"):
             card = self.client.get(url).json()["results"][0]
             self.assertLessEqual(CARD_FIELDS, set(card), url)
             self.assertLessEqual({"name", "title", "color"}, set(card["instructorInfo"]))
@@ -74,7 +74,7 @@ class FrontendApiContractTests(TestCase):
         self.assertIsNone(card["rating"])          # rendered as "—"
         self.assertEqual((card["students"], card["reviews"]), (0, 0))
         self.assertEqual(card["hours"], round(252 / 3600, 1))  # from the real lesson
-        self.assertEqual(card["price"], 49.0)      # a JSON number (the pages test price === 0 for "Free")
+        self.assertNotIn("price", card)            # U137: every course is free; the card shows "Free"
 
 
 class FrontendSourceGuards(SimpleTestCase):
@@ -171,6 +171,8 @@ class LearningPagesSourceGuards(SimpleTestCase):
 
     def test_course_page_enrolls_through_the_api(self):
         source = self.read("js/pages/course-details.js")
-        self.assertIn("LMS.api.enroll(c.id, c.price)", source)
-        self.assertIn("Simulated purchase", source)
+        self.assertIn("LMS.api.enroll(c.id)", source)
+        # U137: one click, no purchase confirmation, no price, no gift button
+        for gone in ("Simulated purchase", "c.price", "LMS.config.currency", "giftBtn", "Gift course"):
+            self.assertNotIn(gone, source)
         self.assertNotIn("Course enrollment is being connected", source)

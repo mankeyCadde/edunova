@@ -10,8 +10,7 @@ window.LMS = window.LMS || {};
 LMS.config = {
   brand: 'EduNova',
   tagline: 'Learn without limits',
-  apiBase: '/api/v1',          // future backend base URL
-  currency: '$'
+  apiBase: '/api/v1'           // future backend base URL (every course is free, U137: no currency)
 };
 
 LMS.data = {
@@ -36,33 +35,33 @@ LMS.data = {
   ],
 
   courses: [
-    { id: 1, title: 'Complete Web Development Bootcamp: HTML, CSS & JavaScript', category: 'web', level: 'Beginner', instructor: 1, hours: 42, lessons: 186, rating: 4.9, reviews: 3240, students: 15820, price: 49, color: 'c-blue', icon: 'bi-code-slash', featured: true, updated: '2026-11-02',
+    { id: 1, title: 'Complete Web Development Bootcamp: HTML, CSS & JavaScript', category: 'web', level: 'Beginner', instructor: 1, hours: 42, lessons: 186, rating: 4.9, reviews: 3240, students: 15820, color: 'c-blue', icon: 'bi-code-slash', featured: true, updated: '2026-11-02',
       description: 'Go from zero to a confident front-end developer. Build 12 real projects using semantic HTML5, modern CSS (Flexbox, Grid), responsive design, and vanilla JavaScript.' },
-    { id: 2, title: 'Python for Data Analysis with Pandas & NumPy', category: 'data', level: 'Intermediate', instructor: 2, hours: 28, lessons: 120, rating: 4.8, reviews: 1980, students: 9870, price: 59, color: 'c-indigo', icon: 'bi-bar-chart-line', featured: true, updated: '2026-10-18',
+    { id: 2, title: 'Python for Data Analysis with Pandas & NumPy', category: 'data', level: 'Intermediate', instructor: 2, hours: 28, lessons: 120, rating: 4.8, reviews: 1980, students: 9870, color: 'c-indigo', icon: 'bi-bar-chart-line', featured: true, updated: '2026-10-18',
       description: 'Clean, analyze and visualize real-world datasets. Learn Pandas, NumPy and Matplotlib through practical case studies from business and public health.' },
-    { id: 3, title: 'UI/UX Design Fundamentals with Figma', category: 'design', level: 'Beginner', instructor: 3, hours: 18, lessons: 74, rating: 4.9, reviews: 1420, students: 7340, price: 0, color: 'c-rose', icon: 'bi-palette', featured: true, updated: '2026-11-20',
+    { id: 3, title: 'UI/UX Design Fundamentals with Figma', category: 'design', level: 'Beginner', instructor: 3, hours: 18, lessons: 74, rating: 4.9, reviews: 1420, students: 7340, color: 'c-rose', icon: 'bi-palette', featured: true, updated: '2026-11-20',
       description: 'Learn user research, wireframing, prototyping and visual design. Design a complete mobile app in Figma and build a portfolio-ready case study.' },
-    { id: 4, title: 'Ethical Hacking & Network Security Essentials', category: 'security', level: 'Advanced', instructor: 4, hours: 36, lessons: 142, rating: 4.7, reviews: 860, students: 4210, price: 79, color: 'c-slate', icon: 'bi-shield-lock', featured: true, updated: '2026-09-27',
+    { id: 4, title: 'Ethical Hacking & Network Security Essentials', category: 'security', level: 'Advanced', instructor: 4, hours: 36, lessons: 142, rating: 4.7, reviews: 860, students: 4210, color: 'c-slate', icon: 'bi-shield-lock', featured: true, updated: '2026-09-27',
       description: 'Understand how attackers think. Practice reconnaissance, vulnerability scanning, and defense techniques in safe, legal lab environments.' },
-    { id: 5, title: 'Digital Marketing & Entrepreneurship', category: 'business', level: 'Beginner', instructor: 5, hours: 14, lessons: 58, rating: 4.6, reviews: 940, students: 6120, price: 29, color: 'c-amber', icon: 'bi-megaphone', featured: false, updated: '2026-08-11',
+    { id: 5, title: 'Digital Marketing & Entrepreneurship', category: 'business', level: 'Beginner', instructor: 5, hours: 14, lessons: 58, rating: 4.6, reviews: 940, students: 6120, color: 'c-amber', icon: 'bi-megaphone', featured: false, updated: '2026-08-11',
       description: 'Launch and grow a small business online. Covers branding, social media marketing, SEO basics and building a simple business plan.' },
-    { id: 6, title: 'Flutter & Dart: Build iOS and Android Apps', category: 'mobile', level: 'Intermediate', instructor: 6, hours: 32, lessons: 134, rating: 4.8, reviews: 1150, students: 5480, price: 69, color: 'c-teal', icon: 'bi-phone', featured: true, updated: '2026-11-14',
+    { id: 6, title: 'Flutter & Dart: Build iOS and Android Apps', category: 'mobile', level: 'Intermediate', instructor: 6, hours: 32, lessons: 134, rating: 4.8, reviews: 1150, students: 5480, color: 'c-teal', icon: 'bi-phone', featured: true, updated: '2026-11-14',
       description: 'Build beautiful cross-platform mobile apps with Flutter. Learn widgets, state management, REST APIs and publishing to the app stores.' },
-    { id: 7, title: 'Machine Learning A–Z: Theory and Practice', category: 'data', level: 'Advanced', instructor: 2, hours: 46, lessons: 168, rating: 4.8, reviews: 2210, students: 8930, price: 89, color: 'c-violet', icon: 'bi-cpu', featured: false, updated: '2026-10-30',
+    { id: 7, title: 'Machine Learning A–Z: Theory and Practice', category: 'data', level: 'Advanced', instructor: 2, hours: 46, lessons: 168, rating: 4.8, reviews: 2210, students: 8930, color: 'c-violet', icon: 'bi-cpu', featured: false, updated: '2026-10-30',
       description: 'Master regression, classification, clustering and neural networks with scikit-learn. Every algorithm is explained visually before you code it.' },
-    { id: 8, title: 'Academic English: Writing & Presentation Skills', category: 'language', level: 'Beginner', instructor: 5, hours: 12, lessons: 46, rating: 4.7, reviews: 620, students: 4890, price: 0, color: 'c-emerald', icon: 'bi-translate', featured: false, updated: '2026-07-21',
+    { id: 8, title: 'Academic English: Writing & Presentation Skills', category: 'language', level: 'Beginner', instructor: 5, hours: 12, lessons: 46, rating: 4.7, reviews: 620, students: 4890, color: 'c-emerald', icon: 'bi-translate', featured: false, updated: '2026-07-21',
       description: 'Write clear research papers and deliver confident presentations. Ideal for university students preparing their graduation projects.' },
-    { id: 9, title: 'JavaScript Advanced Concepts & Async Programming', category: 'web', level: 'Advanced', instructor: 1, hours: 22, lessons: 88, rating: 4.9, reviews: 1730, students: 7210, price: 59, color: 'c-sky', icon: 'bi-braces', featured: false, updated: '2026-11-05',
+    { id: 9, title: 'JavaScript Advanced Concepts & Async Programming', category: 'web', level: 'Advanced', instructor: 1, hours: 22, lessons: 88, rating: 4.9, reviews: 1730, students: 7210, color: 'c-sky', icon: 'bi-braces', featured: false, updated: '2026-11-05',
       description: 'Closures, prototypes, the event loop, promises and async/await explained clearly with interactive exercises and interview questions.' },
-    { id: 10, title: 'Statistics & Probability for Beginners', category: 'math', level: 'Beginner', instructor: 2, hours: 16, lessons: 64, rating: 4.6, reviews: 540, students: 3980, price: 19, color: 'c-violet', icon: 'bi-calculator', featured: false, updated: '2026-06-15',
+    { id: 10, title: 'Statistics & Probability for Beginners', category: 'math', level: 'Beginner', instructor: 2, hours: 16, lessons: 64, rating: 4.6, reviews: 540, students: 3980, color: 'c-violet', icon: 'bi-calculator', featured: false, updated: '2026-06-15',
       description: 'Build intuition for probability, distributions, hypothesis testing and confidence intervals with simple real-life examples.' },
-    { id: 11, title: 'Responsive Web Design with Bootstrap 5', category: 'web', level: 'Beginner', instructor: 6, hours: 10, lessons: 42, rating: 4.7, reviews: 810, students: 6540, price: 0, color: 'c-indigo', icon: 'bi-bootstrap', featured: false, updated: '2026-10-02',
+    { id: 11, title: 'Responsive Web Design with Bootstrap 5', category: 'web', level: 'Beginner', instructor: 6, hours: 10, lessons: 42, rating: 4.7, reviews: 810, students: 6540, color: 'c-indigo', icon: 'bi-bootstrap', featured: false, updated: '2026-10-02',
       description: 'Build professional responsive layouts fast with the Bootstrap 5 grid, components and utilities. Includes three complete landing pages.' },
-    { id: 12, title: 'Project Management Professional Essentials', category: 'business', level: 'Intermediate', instructor: 5, hours: 20, lessons: 80, rating: 4.7, reviews: 690, students: 3760, price: 39, color: 'c-orange', icon: 'bi-kanban', featured: false, updated: '2026-09-09',
+    { id: 12, title: 'Project Management Professional Essentials', category: 'business', level: 'Intermediate', instructor: 5, hours: 20, lessons: 80, rating: 4.7, reviews: 690, students: 3760, color: 'c-orange', icon: 'bi-kanban', featured: false, updated: '2026-09-09',
       description: 'Plan, execute and close projects successfully. Learn Agile, Scrum, risk management and stakeholder communication.' },
-    { id: 13, title: 'Advanced Figma: Design Systems & Prototyping', category: 'design', level: 'Advanced', instructor: 3, hours: 15, lessons: 56, rating: 4.8, reviews: 470, students: 2890, price: 49, color: 'c-rose', icon: 'bi-grid-1x2', featured: false, updated: '2026-11-25',
+    { id: 13, title: 'Advanced Figma: Design Systems & Prototyping', category: 'design', level: 'Advanced', instructor: 3, hours: 15, lessons: 56, rating: 4.8, reviews: 470, students: 2890, color: 'c-rose', icon: 'bi-grid-1x2', featured: false, updated: '2026-11-25',
       description: 'Create scalable design systems with variables, components and auto layout, then build advanced interactive prototypes.' },
-    { id: 14, title: 'SQL & Database Design from Scratch', category: 'data', level: 'Beginner', instructor: 1, hours: 19, lessons: 77, rating: 4.8, reviews: 1320, students: 8120, price: 39, color: 'c-blue', icon: 'bi-database', featured: false, updated: '2026-10-22',
+    { id: 14, title: 'SQL & Database Design from Scratch', category: 'data', level: 'Beginner', instructor: 1, hours: 19, lessons: 77, rating: 4.8, reviews: 1320, students: 8120, color: 'c-blue', icon: 'bi-database', featured: false, updated: '2026-10-22',
       description: 'Design normalized databases and write powerful SQL queries. Practice with MySQL and PostgreSQL on realistic datasets.' }
   ],
 

@@ -1,12 +1,12 @@
 """Django admin for learning data (back office, read-only).
 
-Enrollments and simulated purchases are created only through the enrollment service (which keeps
-counters, audit records and the simulated-purchase rule consistent), so they are read-only here.
+Enrollments are created only through the enrollment service (which keeps counters and audit records
+consistent), so they are read-only here.
 Students' personal notes and bookmarks are private and deliberately not registered.
 """
 from django.contrib import admin, messages
 
-from .models import Certificate, Enrollment, SimulatedPurchase, UserAchievement
+from .models import Certificate, Enrollment, UserAchievement
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
@@ -39,15 +39,6 @@ class EnrollmentAdmin(ReadOnlyAdmin):
             done += 1
         self.message_user(request, f"{done} certificate(s) issued. Only completed enrollments without one are issued.",
                           messages.SUCCESS)
-
-
-@admin.register(SimulatedPurchase)
-class SimulatedPurchaseAdmin(ReadOnlyAdmin):
-    """Demo purchases. NOT revenue (BACKEND_PROGRESS.md §4.9)."""
-
-    list_display = ("student", "course", "list_price", "currency", "created_at")
-    search_fields = ("student__email", "course__title")
-    list_select_related = ("student", "course")
 
 
 @admin.register(Certificate)

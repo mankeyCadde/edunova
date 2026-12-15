@@ -86,7 +86,6 @@ class CourseWriteSerializer(serializers.ModelSerializer):
     category = serializers.SlugRelatedField(slug_field="slug", queryset=Category.objects.all())
     objectives = serializers.ListField(child=text_item(), required=False, max_length=20)
     requirements = serializers.ListField(child=text_item(), required=False, max_length=20)
-    price = serializers.DecimalField(max_digits=6, decimal_places=2, min_value=0, max_value=500)
     color = serializers.ChoiceField(choices=COLOR_CHOICES, required=False)
     instructor = serializers.PrimaryKeyRelatedField(
         queryset=get_user_model().objects.filter(role="instructor", status="active"), required=False,
@@ -95,7 +94,7 @@ class CourseWriteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Course
-        fields = ("title", "subtitle", "description", "category", "level", "language", "price", "color", "icon",
+        fields = ("title", "subtitle", "description", "category", "level", "language", "color", "icon",
                   "objectives", "requirements", "instructor")
         extra_kwargs = {
             "title": {"min_length": 10, "max_length": 120},
@@ -132,7 +131,6 @@ class ManageCourseListSerializer(serializers.ModelSerializer):
     lessons = serializers.IntegerField(source="lessons_count")
     students = serializers.IntegerField(source="students_count")
     rating = serializers.SerializerMethodField()
-    price = serializers.FloatField()
     hours = serializers.FloatField()
     featured = serializers.BooleanField(source="is_featured")
     thumbnail_url = serializers.SerializerMethodField()
@@ -141,7 +139,7 @@ class ManageCourseListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Course
         fields = ("id", "title", "slug", "subtitle", "status", "status_label", "category", "category_name", "level",
-                  "language", "price", "color", "icon", "thumbnail_url", "modules", "lessons", "hours", "students",
+                  "language", "color", "icon", "thumbnail_url", "modules", "lessons", "hours", "students",
                   "rating", "featured", "instructor_info", "submitted_at", "published_at", "updated_at", "last_decision")
 
     def get_rating(self, course) -> float | None:

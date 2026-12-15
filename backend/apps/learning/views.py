@@ -23,7 +23,7 @@ from apps.courses.video import embed_url, parse_video_url
 
 from . import services
 from .models import CourseBookmark, Enrollment, LessonBookmark, LessonNote
-from .serializers import (EnrollInput, EnrollmentSerializer, LessonBookmarkSerializer, NoteSerializer, ProgressInput,
+from .serializers import (EnrollmentSerializer, LessonBookmarkSerializer, NoteSerializer, ProgressInput,
                           resource_data)
 
 MAX_NOTES_PER_LESSON = 200
@@ -60,12 +60,10 @@ class EnrollView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "enroll"
 
-    @extend_schema(request=EnrollInput, responses={201: EnrollmentSerializer})
+    @extend_schema(request=None, responses={201: EnrollmentSerializer})
     def post(self, request, pk):
-        data = EnrollInput(data=request.data)
-        data.is_valid(raise_exception=True)
-        enrollment = services.enroll(request.user, pk, expected_price=data.validated_data.get("expected_price"),
-                                     request=request)
+        """Free enrollment (U137): no body needed; anything sent is ignored."""
+        enrollment = services.enroll(request.user, pk, request=request)
         row = _enrollments(request.user).get(pk=enrollment.pk)
         return Response(EnrollmentSerializer(row).data, status=status.HTTP_201_CREATED)
 

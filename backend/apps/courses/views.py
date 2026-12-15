@@ -145,5 +145,5 @@ class PublicStatsView(PublicReadOnly, APIView):
             "categories": Category.objects.count(),
             # U37: real numbers for the home page claims (hero badge, call-to-action)
             "new_courses_this_month": published.filter(published_at__gte=timezone.now() - timedelta(days=30)).count(),
-            "free_courses": published.filter(price=0).count(),
+            "free_courses": published.count(),  # U137: every published course is free
         })

@@ -2,7 +2,6 @@
 material downloads, approved video providers and the database rules behind them."""
 import json
 from datetime import timedelta
-from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -14,13 +13,13 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.accounts.tests.test_auth_api import BrowserClient
-from apps.core.models import AuditLog, PlatformSettings
+from apps.core.models import AuditLog
 from apps.courses import workflow
 from apps.courses.models import Category, Course, Lesson, LessonResource, Module
 from apps.courses.video import embed_url, parse_video_url
 from apps.learning import services
 from apps.learning.models import (CourseBookmark, Enrollment, LessonBookmark, LessonNote, LessonProgress,
-                                  SimulatedPurchase, StudyActivity)
+                                  StudyActivity)
 
 User = get_user_model()
 L = "/api/v1/learn"
@@ -39,9 +38,9 @@ class LearningFixture(TestCase):
 
     def setUp(self):
         cache.clear()
-        self.free = self.make_course("Free Web Basics Course", price=0)
-        self.paid = self.make_course("Paid Advanced Web Course", price=Decimal("49.00"))
-        self.draft = self.make_course("Unreleased Draft Course", price=0, status="draft")
+        self.free = self.make_course("Free Web Basics Course")
+        self.advanced = self.make_course("Advanced Web Course")
+        self.draft = self.make_course("Unreleased Draft Course", status="draft")
         self.lessons = list(Lesson.objects.filter(module__course=self.free).order_by("module__order", "order"))
         self.preview = self.lessons[0]          # is_preview=True
         self.locked = self.lessons[2]           # module 2, not a preview
@@ -58,10 +57,10 @@ class LearningFixture(TestCase):
         for res in LessonResource.objects.exclude(file=""):
             res.file.delete(save=False)
 
-    def make_course(self, title, price, status="published", instructor=None):
+    def make_course(self, title, status="published", instructor=None):
         course = Course.objects.create(instructor=instructor or self.amina, category=self.web, title=title,
                                        subtitle="A complete short description for this test course.",
-                                       objectives=["Learn"], price=price, status=status,
+                                       objectives=["Learn"], status=status,
                                        published_at=timezone.now() if status == "published" else None)
         for m in (1, 2):
             module = Module.objects.create(course=course, title=f"Module {m}", order=m)
@@ -89,45 +88,44 @@ class LearningFixture(TestCase):
 # --- Enrollment --------------------------------------------------------------------------------------------------
 
 class EnrollmentTests(LearningFixture):
-    def test_free_course_enrollment(self):
-        res = self.enroll(self.student, self.free, expectedPrice=0)
+    def test_enrolling_is_free_one_step_and_opens_the_course_at_once(self):
+        """U137: no price, no purchase and no confirmation step: one POST without a body enrols."""
+        lesson_url = f"/lessons/{self.locked.pk}/"
+        self.assertEqual(self.call(self.client_for(self.student), "get", lesson_url).status_code, 403)  # not enrolled
+        res = self.enroll(self.student, self.free)
         self.assertEqual(res.status_code, 201, res.content)
         body = res.json()
         self.assertEqual((body["status"], body["progress"], body["accessType"]), ("not-started", 0, "free"))
         self.assertEqual((body["completedLessons"], body["totalLessons"]), (0, 4))
-        self.assertFalse(SimulatedPurchase.objects.exists())
+        lesson = self.call(self.client_for(self.student), "get", lesson_url)  # every lesson, straight away
+        self.assertEqual(lesson.status_code, 200, lesson.content)
+        self.assertEqual(lesson.json()["body"], "SECRET-LESSON-BODY")
         self.free.refresh_from_db()
         self.assertEqual(self.free.students_count, 1)
         log = AuditLog.objects.get(action=AuditLog.Action.ENROLLMENT_CREATED)
         self.assertEqual((log.actor_id, log.target_id), (self.student.pk, str(self.free.pk)))
 
-    def test_paid_course_creates_a_simulated_purchase_never_revenue(self):
-        PlatformSettings.objects.filter(pk=1).update(currency="USD")
-        cache.clear()
-        res = self.enroll(self.student, self.paid, expectedPrice="49.00")
-        self.assertEqual(res.status_code, 201, res.content)
-        self.assertEqual(res.json()["accessType"], "simulated")
-        purchase = SimulatedPurchase.objects.get()
-        self.assertEqual((purchase.list_price, purchase.currency, purchase.student_id), (Decimal("49.00"), "USD", self.student.pk))
-        # nothing public reports money (revenue arrives with real payments only, §4.9)
+    def test_no_course_has_a_price_and_old_price_fields_cannot_block_enrolling(self):
+        """U137: a stale page that still sends a price is ignored; nothing anywhere reports money."""
+        self.assertFalse(hasattr(self.advanced, "price"))
+        res = self.enroll(self.student, self.advanced, expectedPrice="29.00")
+        self.assertEqual((res.status_code, res.json()["accessType"]), (201, "free"))
+        card = self.client_for().get(f"/api/v1/courses/{self.advanced.pk}/").json()
+        self.assertFalse({k for k in card if "price" in k.lower() or "currency" in k.lower()})
         stats = self.client_for().get("/api/v1/stats/public/").json()
         self.assertFalse({k for k in stats if "revenue" in k.lower() or "sales" in k.lower()})
-
-    def test_price_change_between_viewing_and_enrolling_is_refused(self):
-        res = self.enroll(self.student, self.paid, expectedPrice="29.00")
-        self.assertEqual(res.status_code, 409)
-        self.assertFalse(Enrollment.objects.exists())
-        self.assertFalse(SimulatedPurchase.objects.exists())
+        self.assertEqual(stats["freeCourses"], stats["courses"])  # every published course is free
+        log = AuditLog.objects.get(action=AuditLog.Action.ENROLLMENT_CREATED, target_id=str(self.advanced.pk))
+        self.assertEqual(log.metadata, {"access_type": "free"})
 
     def test_duplicate_enrollment_refused_api_and_database(self):
-        self.assertEqual(self.enroll(self.student, self.paid).status_code, 201)
-        self.assertEqual(self.enroll(self.student, self.paid).status_code, 409)
+        self.assertEqual(self.enroll(self.student, self.advanced).status_code, 201)
+        self.assertEqual(self.enroll(self.student, self.advanced).status_code, 409)
         self.assertEqual(Enrollment.objects.count(), 1)
-        self.assertEqual(SimulatedPurchase.objects.count(), 1)
-        self.paid.refresh_from_db()
-        self.assertEqual(self.paid.students_count, 1)
+        self.advanced.refresh_from_db()
+        self.assertEqual(self.advanced.students_count, 1)
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Enrollment.objects.create(student=self.student, course=self.paid, access_type="free")
+            Enrollment.objects.create(student=self.student, course=self.advanced, access_type="free")
 
     def test_only_published_courses(self):
         self.assertEqual(self.enroll(self.student, self.draft).status_code, 404)
@@ -150,25 +148,25 @@ class EnrollmentTests(LearningFixture):
 
     def test_enrollments_list_is_private_and_filterable(self):
         self.enroll(self.student, self.free)
-        self.enroll(self.other_student, self.paid)
+        self.enroll(self.other_student, self.advanced)
         mine = self.call(self.client_for(self.student), "get", "/enrollments/").json()
         self.assertEqual([e["course"]["id"] for e in mine], [self.free.pk])
-        self.assertEqual(self.call(self.client_for(self.student), "get", f"/enrollments/?course={self.paid.pk}").json(), [])
+        self.assertEqual(self.call(self.client_for(self.student), "get", f"/enrollments/?course={self.advanced.pk}").json(), [])
         self.assertEqual(len(self.call(self.client_for(self.student), "get", f"/enrollments/?course={self.free.pk}").json()), 1)
         self.assertEqual(self.call(self.client_for(self.amina), "get", "/enrollments/").status_code, 403)
         self.assertEqual(self.call(self.client_for(), "get", "/enrollments/").status_code, 401)
 
     def test_enrollments_are_listed_most_recently_used_first(self):
-        for course in (self.free, self.paid):
+        for course in (self.free, self.advanced):
             self.enroll(self.student, course)
         client = self.client_for(self.student)
-        paid_lesson = Lesson.objects.filter(module__course=self.paid, is_preview=False).first()
-        self.call(client, "get", f"/lessons/{paid_lesson.pk}/")  # the student studies the paid course last
+        other_lesson = Lesson.objects.filter(module__course=self.advanced, is_preview=False).first()
+        self.call(client, "get", f"/lessons/{other_lesson.pk}/")  # the student studies the paid course last
         rows = self.call(client, "get", "/enrollments/").json()
-        self.assertEqual([r["course"]["id"] for r in rows], [self.paid.pk, self.free.pk])
+        self.assertEqual([r["course"]["id"] for r in rows], [self.advanced.pk, self.free.pk])
         self.call(client, "get", f"/lessons/{self.locked.pk}/")
         rows = self.call(client, "get", "/enrollments/").json()
-        self.assertEqual([r["course"]["id"] for r in rows], [self.free.pk, self.paid.pk])
+        self.assertEqual([r["course"]["id"] for r in rows], [self.free.pk, self.advanced.pk])
 
     def test_course_with_enrollments_cannot_be_deleted(self):
         self.enroll(self.student, self.free)
@@ -346,7 +344,7 @@ class ProgressTests(LearningFixture):
         self.assertIsNotNone(self.enrollment.completed_at)
 
     def test_cannot_record_progress_on_another_courses_lesson(self):
-        other_lesson = Lesson.objects.filter(module__course=self.paid, is_preview=False).first()
+        other_lesson = Lesson.objects.filter(module__course=self.advanced, is_preview=False).first()
         self.assertEqual(self.complete(other_lesson).status_code, 403)
         self.assertEqual(self.call(self.client, "post", f"/lessons/{other_lesson.pk}/progress/", {"positionSeconds": 5}).status_code, 403)
         self.assertFalse(LessonProgress.objects.filter(lesson=other_lesson).exists())
@@ -390,9 +388,8 @@ class ProgressTests(LearningFixture):
                 Enrollment.objects.filter(pk=self.enrollment.pk).update(**bad)
         with self.assertRaises(IntegrityError), transaction.atomic():
             LessonProgress.objects.create(enrollment=self.enrollment, lesson=self.lessons[0], completed=True)
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            SimulatedPurchase.objects.create(enrollment=self.enrollment, student=self.student, course=self.free,
-                                             list_price=0, currency="USD")
+        with self.assertRaises(IntegrityError), transaction.atomic():  # U137: "simulated" access no longer exists
+            Enrollment.objects.filter(pk=self.enrollment.pk).update(access_type="simulated")
 
 
 # --- Privacy between students, notes, bookmarks ----------------------------------------------------------------------
@@ -420,8 +417,8 @@ class PrivacyTests(LearningFixture):
             self.assertEqual(self.call(self.mine, "post", f"/lessons/{self.locked.pk}/notes/", bad).status_code, 400, bad)
         self.assertEqual(self.call(self.mine, "delete", f"/notes/{note['id']}/").status_code, 204)
         # notes need an enrollment in the lesson's course
-        paid_lesson = Lesson.objects.filter(module__course=self.paid).first()
-        self.assertEqual(self.call(self.mine, "post", f"/lessons/{paid_lesson.pk}/notes/", {"text": "x"}).status_code, 403)
+        other_lesson = Lesson.objects.filter(module__course=self.advanced).first()
+        self.assertEqual(self.call(self.mine, "post", f"/lessons/{other_lesson.pk}/notes/", {"text": "x"}).status_code, 403)
 
     def test_progress_and_enrollments_are_private(self):
         self.call(self.mine, "post", f"/lessons/{self.locked.pk}/complete/")
@@ -433,22 +430,22 @@ class PrivacyTests(LearningFixture):
         self.assertNotIn(self.student.email, json.dumps(rows))
 
     def test_bookmarks(self):
-        self.assertEqual(self.call(self.mine, "put", f"/bookmarks/courses/{self.paid.pk}/").status_code, 204)
-        self.assertEqual(self.call(self.mine, "put", f"/bookmarks/courses/{self.paid.pk}/").status_code, 204)  # idempotent
+        self.assertEqual(self.call(self.mine, "put", f"/bookmarks/courses/{self.advanced.pk}/").status_code, 204)
+        self.assertEqual(self.call(self.mine, "put", f"/bookmarks/courses/{self.advanced.pk}/").status_code, 204)  # idempotent
         self.assertEqual(self.call(self.mine, "put", f"/bookmarks/courses/{self.draft.pk}/").status_code, 404)
-        self.assertEqual([c["id"] for c in self.call(self.mine, "get", "/bookmarks/courses/").json()], [self.paid.pk])
+        self.assertEqual([c["id"] for c in self.call(self.mine, "get", "/bookmarks/courses/").json()], [self.advanced.pk])
         self.assertEqual(self.call(self.theirs, "get", "/bookmarks/courses/").json(), [])
         self.assertEqual(self.call(self.mine, "put", f"/bookmarks/lessons/{self.locked.pk}/").status_code, 204)
-        paid_lesson = Lesson.objects.filter(module__course=self.paid).first()
-        self.assertEqual(self.call(self.mine, "put", f"/bookmarks/lessons/{paid_lesson.pk}/").status_code, 403)
+        other_lesson = Lesson.objects.filter(module__course=self.advanced).first()
+        self.assertEqual(self.call(self.mine, "put", f"/bookmarks/lessons/{other_lesson.pk}/").status_code, 403)
         saved = self.call(self.mine, "get", "/bookmarks/lessons/").json()
         self.assertEqual([(b["lessonId"], b["courseId"]) for b in saved], [(self.locked.pk, self.free.pk)])
         self.assertTrue(self.call(self.mine, "get", f"/lessons/{self.locked.pk}/").json()["bookmarked"])
         self.assertEqual(self.call(self.theirs, "get", "/bookmarks/lessons/").json(), [])
         # unpublished courses disappear from saved courses (the row is kept)
-        workflow.unpublish(self.paid, self.amina)
+        workflow.unpublish(self.advanced, self.amina)
         self.assertEqual(self.call(self.mine, "get", "/bookmarks/courses/").json(), [])
-        self.assertTrue(CourseBookmark.objects.filter(course=self.paid).exists())
+        self.assertTrue(CourseBookmark.objects.filter(course=self.advanced).exists())
         self.assertEqual(self.call(self.mine, "delete", f"/bookmarks/lessons/{self.locked.pk}/").status_code, 204)
         self.assertFalse(LessonBookmark.objects.exists())
         self.assertEqual(self.call(self.client_for(self.amina), "get", "/bookmarks/courses/").status_code, 403)

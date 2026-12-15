@@ -6,7 +6,7 @@ When an instructor edits a PUBLISHED course (and "Courses need admin approval" i
 * significant changes are stored in the course's open CourseRevision; the live rows are not touched, so
   students and visitors keep the last approved version until an administrator approves.
 
-Significant: title, short description, category, level, language, price, thumbnail; adding, removing,
+Significant: title, short description, category, level, language, thumbnail; adding, removing,
 reordering or moving modules/lessons; a lesson's type, video link or free-preview flag; and any text edit
 that rewrites more than ~20 % of a field (difflib similarity < 0.8). Minor: smaller text corrections to
 the long description, objectives, requirements, module/lesson titles, lesson text and takeaways; duration
@@ -20,7 +20,6 @@ import difflib
 import hashlib
 import json
 import uuid
-from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import F
@@ -39,12 +38,12 @@ A = AuditLog.Action
 R = CourseRevision.Status
 SIMILARITY = 0.8
 
-ALWAYS_SIGNIFICANT = ("title", "subtitle", "category", "level", "language", "price")
+ALWAYS_SIGNIFICANT = ("title", "subtitle", "category", "level", "language")  # no price: all courses are free (U137)
 TEXT_FIELDS = ("description", "objectives", "requirements")
 ALWAYS_MINOR = ("color", "icon")
 COURSE_FIELDS = ALWAYS_SIGNIFICANT + TEXT_FIELDS + ALWAYS_MINOR
 LABELS = {"title": "Title", "subtitle": "Short description", "category": "Category", "level": "Level",
-          "language": "Language", "price": "Price", "description": "Description", "objectives": "Learning objectives",
+          "language": "Language", "description": "Description", "objectives": "Learning objectives",
           "requirements": "Requirements", "color": "Colour", "icon": "Icon", "thumbnail": "Thumbnail"}
 LESSON_FIELDS = ("title", "type", "duration_label", "is_preview", "video_url", "body", "key_takeaways")
 LESSON_SIGNIFICANT = ("type", "video_url", "is_preview")
@@ -90,16 +89,10 @@ def classify(field, old, new):
     return "significant"
 
 
-def _money(value):
-    return str(Decimal(str(value)).quantize(Decimal("0.01")))
-
-
 def to_json(field, value):
     """A course field value as stored in a revision (JSON)."""
     if field == "category":
         return value.slug if isinstance(value, Category) else value
-    if field == "price":
-        return _money(value)
     if isinstance(value, tuple):
         return list(value)
     return value
@@ -516,7 +509,7 @@ def pending_revisions():
 
 
 def changed_labels(rev):
-    labels = [LABELS.get(f, f) for f in rev.changes.get("course", {})]
+    labels = [LABELS.get(f, f) for f in rev.changes.get("course", {}) if f in COURSE_FIELDS]
     if "thumbnail" in rev.changes:
         labels.append("Thumbnail")
     if "curriculum" in rev.changes:
@@ -530,6 +523,8 @@ def conflicts(course, rev):
     """Live values that changed after the proposal was made (minor edits by an admin, Django admin...)."""
     found = []
     for field, before in rev.base.get("course", {}).items():
+        if field not in COURSE_FIELDS:  # legacy "price" (U137)
+            continue
         now = live_value(course, field)
         if now != before and field in rev.changes.get("course", {}):
             found.append({"field": field, "label": LABELS.get(field, field), "proposedAgainst": before, "live": now})
@@ -547,13 +542,13 @@ def _apply(course, rev, user, request):
 
     fields = []
     for field, value in rev.changes.get("course", {}).items():
+        if field not in COURSE_FIELDS:  # e.g. a "price" proposed before U137: courses have no price any more
+            continue
         if field == "category":
             category = Category.objects.filter(slug=value).first()
             if category is None:
                 raise Conflict("The proposed category no longer exists. Reject the changes or ask for another category.")
             course.category = category
-        elif field == "price":
-            course.price = Decimal(value)
         else:
             setattr(course, field, value)
         fields.append(field)
@@ -659,12 +654,12 @@ def working_copy(course, rev, base_data):
     proposal laid over it. Students and visitors never get this."""
     data = dict(base_data)
     for field, value in rev.changes.get("course", {}).items():
+        if field not in COURSE_FIELDS:  # legacy "price" (U137)
+            continue
         if field == "category":
             data["category"] = value
             category = Category.objects.filter(slug=value).first()
             data["category_name"] = category.name if category else value
-        elif field == "price":
-            data["price"] = float(value)
         else:
             data[field] = value
     thumb = rev.changes.get("thumbnail")
@@ -713,6 +708,8 @@ def review_diff(course, rev):
     """Field-by-field and lesson-by-lesson differences for the approval queue."""
     fields = []
     for field, after in rev.changes.get("course", {}).items():
+        if field not in COURSE_FIELDS:  # legacy "price" (U137)
+            continue
         before = live_value(course, field)
         if field == "category":
             names = dict(Category.objects.filter(slug__in=[before, after]).values_list("slug", "name"))

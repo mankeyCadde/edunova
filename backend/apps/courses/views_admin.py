@@ -89,7 +89,7 @@ class ReviewView(APIView):
         outline = {
             "course_id": course.pk, "title": course.title, "subtitle": course.subtitle, "description": course.description,
             "status": course.status, "category": _category(course.category), "level": course.level,
-            "language": course.language, "price": float(course.price), "instructor": _person(course.instructor),
+            "language": course.language, "instructor": _person(course.instructor),
             "objectives": course.objectives, "requirements": course.requirements,
             "thumbnail_url": course.thumbnail.url if course.thumbnail else None, "color": course.color, "icon": course.icon,
             "curriculum": [{"title": m["title"], "lessons": [{"title": les["title"], "type": les["type"],

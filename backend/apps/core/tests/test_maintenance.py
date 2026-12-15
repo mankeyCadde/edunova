@@ -188,6 +188,10 @@ class LogoAndBrandingTests(MaintenanceTestCase):
         self.assertEqual((site["name"], site["defaultLanguage"]), ("EduNova Somalia", "so"))
 
     def test_email_verification_can_now_be_switched_on_and_takes_effect(self):
+        User.objects.filter(pk=self.student.pk).update(email_verified=False)
+        response = self.call(self.admin_client, "patch", "/settings/", {"requireEmailVerification": False})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(BrowserClient().login_api(self.student.email, PASSWORD).status_code, 200)  # off: not blocked
         response = self.call(self.admin_client, "patch", "/settings/", {"requireEmailVerification": True})
         self.assertEqual(response.status_code, 200, response.content)
         blocked = BrowserClient().login_api(self.student.email, PASSWORD)

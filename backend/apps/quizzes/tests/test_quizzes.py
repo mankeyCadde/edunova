@@ -59,7 +59,7 @@ class QuizFixture(TestCase):
     def make_course(self, title, status="published", instructor=None):
         course = Course.objects.create(instructor=instructor or self.amina, category=self.web, title=title,
                                        subtitle="A complete short description for this test course.",
-                                       objectives=["Learn"], price=0, status=status,
+                                       objectives=["Learn"], status=status,
                                        published_at=timezone.now() if status == "published" else None)
         for m in (1, 2):
             module = Module.objects.create(course=course, title=f"Module {m}", order=m)

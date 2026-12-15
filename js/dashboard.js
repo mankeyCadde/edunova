@@ -366,7 +366,7 @@ LMS.qa = {
 /* 3. Charts (SVG, responsive, with hover tooltips) ----------------------- */
 LMS.charts = {
   _niceMax(v) {
-    if (!(v > 0)) return 4;  // all-zero series (e.g. real revenue = $0): flat line, whole-number ticks, no NaN
+    if (!(v > 0)) return 4;  // all-zero series (e.g. no completions yet): flat line, whole-number ticks, no NaN
     if (Number.isInteger(v) && v <= 40) return Math.ceil(v / 4) * 4;  // small counts: 4 whole-number ticks (no 0,1,2,2,3)
     const p = Math.pow(10, Math.floor(Math.log10(v || 1)));
     return Math.ceil(v / p * 2) / 2 * p;
@@ -465,8 +465,9 @@ LMS.charts = {
   /** Horizontal bars as HTML (ranked categories). */
   hbars(el, rows, { format = v => LMS.fmt(v) } = {}) {
     const max = Math.max(...rows.map(r => r.value)) || 1;
-    el.innerHTML = rows.map(r => `<div class="hbar-row" title="${r.label}: ${format(r.value)}">
-        <span class="text-truncate">${r.label}</span>
+    // Labels are course titles and category names typed by people: always escaped (U138).
+    el.innerHTML = rows.map(r => `<div class="hbar-row" title="${LMS.esc(r.label)}: ${format(r.value)}">
+        <span class="text-truncate">${LMS.esc(r.label)}</span>
         <div class="hbar-track"><div class="hbar-fill" style="width:${(r.value / max * 100).toFixed(1)}%"></div></div>
         <span class="text-end fw-semibold">${format(r.value)}</span></div>`).join('');
   }

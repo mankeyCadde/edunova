@@ -199,7 +199,12 @@ try {
   const DEL = 'delete.me.e2e@example.com';
   const reg = await api('POST', '/auth/register/', { firstName: 'Delete', lastName: 'Me', email: DEL, password: 'Delete-Me-Pass-2026!',
     passwordConfirm: 'Delete-Me-Pass-2026!', role: 'student', acceptTerms: true });
-  check('deletion: a new account is created and signed in', reg.status === 201, JSON.stringify(reg.data).slice(0, 200));
+  check('deletion: a new account is created', reg.status === 201, JSON.stringify(reg.data).slice(0, 200));
+  // U127: email verification is on by default: confirm the address, then sign in.
+  const delConfirm = await api('POST', '/auth/email/confirm/', { token: decodeURIComponent(linkFor(DEL).split('token=')[1]) });
+  check('deletion: the address is confirmed with the emailed link', delConfirm.status === 200 && delConfirm.data?.result === 'verified',
+    JSON.stringify(delConfirm.data).slice(0, 200));
+  await login(DEL, 'Delete-Me-Pass-2026!');
   e0 = page.consoleErrors.length;
   await page.goto(`${base}/student/profile.html`, { settle: 1500 });
   await click('#deleteAccount');
@@ -419,7 +424,7 @@ try {
   check('verification: console clean', unexpected(e0).length === 0, unexpected(e0).join(' | '));
   await logout();
   await login(ADMIN);
-  await api('PATCH', '/admin/settings/', { requireEmailVerification: false });
+  await api('PATCH', '/admin/settings/', { requireEmailVerification: true });  // the default since U127
   await logout();
 } catch (err) {
   check('test run finished without an exception', false, err.stack || err.message);

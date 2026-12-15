@@ -38,22 +38,16 @@
         </div>
 
         <h1 class="h3 mb-2">Log in to your account</h1>
-        <p class="text-muted mb-4">Don't have an account? <a href="register.html" class="fw-semibold">Sign up for free</a></p>
-
-        <div class="row g-2 mb-1">
-          <div class="col-6"><button type="button" class="btn btn-light w-100" data-social="Google"><i class="bi bi-google me-2"></i>Google</button></div>
-          <div class="col-6"><button type="button" class="btn btn-light w-100" data-social="Microsoft"><i class="bi bi-microsoft me-2"></i>Microsoft</button></div>
-        </div>
-        <div class="auth-divider">or continue with email</div>
+        <p class="text-muted mb-4">Don't have an account? <a href="register.html" class="fw-semibold" id="signupLink">Sign up for free</a></p>
 
         <form id="loginForm" data-validate>
           <fieldset class="mb-3">
-            <legend class="form-label">Log in as <span class="text-muted fw-normal">(demo)</span></legend>
+            <legend class="form-label">I am a</legend>
             <div class="row g-2">
-              <div class="col-4"><input type="radio" class="btn-check" name="role" id="r-student" value="student" checked><label class="role-option flex-column text-center small" for="r-student"><i class="bi bi-person fs-5 text-primary"></i>Student</label></div>
-              <div class="col-4"><input type="radio" class="btn-check" name="role" id="r-instructor" value="instructor"><label class="role-option flex-column text-center small" for="r-instructor"><i class="bi bi-easel fs-5 text-primary"></i>Instructor</label></div>
-              <div class="col-4"><input type="radio" class="btn-check" name="role" id="r-admin" value="admin"><label class="role-option flex-column text-center small" for="r-admin"><i class="bi bi-shield-check fs-5 text-primary"></i>Admin</label></div>
+              <div class="col-6"><input type="radio" class="btn-check" name="role" id="r-student" value="student" checked><label class="role-option flex-column text-center small" for="r-student"><i class="bi bi-person fs-5 text-primary"></i>Student</label></div>
+              <div class="col-6"><input type="radio" class="btn-check" name="role" id="r-instructor" value="instructor"><label class="role-option flex-column text-center small" for="r-instructor"><i class="bi bi-easel fs-5 text-primary"></i>Teacher</label></div>
             </div>
+            <div class="form-text">Everyone signs in the same way: your account decides which dashboard opens.</div>
           </fieldset>
           <div class="mb-3">
             <label for="email" class="form-label">Email address</label>
@@ -63,7 +57,7 @@
           <div class="mb-3">
             <div class="d-flex justify-content-between"><label for="password" class="form-label">Password</label><a href="forgot-password.html" class="small fw-semibold">Forgot password?</a></div>
             <div class="input-group has-validation">
-              <input type="password" class="form-control" id="password" placeholder="Enter your password" required minlength="6" autocomplete="current-password">
+              <input type="password" class="form-control" id="password" placeholder="Enter your password" required minlength="8" autocomplete="current-password">
               <button class="btn btn-light border" type="button" data-toggle-password="#password" aria-label="Show password"><i class="bi bi-eye"></i></button>
               <div class="invalid-feedback">Password must be at least 6 characters.</div>
             </div>
@@ -73,6 +67,7 @@
             <label class="form-check-label small" for="remember">Remember me for 30 days</label>
           </div>
           <button type="submit" class="btn btn-primary btn-lg w-100">Log in</button>
+          <p class="text-center small mt-3 mb-0"><a href="verify-email.html" class="text-muted">Didn't receive your confirmation email?</a></p>
         </form>
       </div>
     </main>

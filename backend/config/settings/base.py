@@ -248,6 +248,8 @@ REST_FRAMEWORK = {
         "certificate_verify": "30/minute",  # per IP: public certificate checks (Phase 12, no enumeration)
         "account_email": "5/hour",         # per user: email-change and confirmation links (Phase 14)
         "email_confirm": "30/hour",        # per IP: email confirmation links opened (Phase 14)
+        "verify_resend": "10/hour",        # per IP: "send me a new confirmation link" without signing in (U127)
+        "verify_resend_email": "5/hour",   # per email, on top of the one-email-per-2-minutes cooldown per account
         "profile_upload": "30/hour",       # per user: profile photos; per admin: logo uploads (Phase 14)
         "admin_maintenance": "20/hour",    # per admin: backups and cache clears (Phase 14)
         "password_reset": "20/hour",       # per IP, forgot + reset together
@@ -255,7 +257,7 @@ REST_FRAMEWORK = {
         "forgot_email_sustained": "5/hour",  # per email
     },
     "JSON_UNDERSCOREIZE": {"no_underscore_before_number": True},
-    # Money and ratings are JSON numbers (the frontend does price === 0, rating >= 4.5), not strings.
+    # Decimals such as ratings are JSON numbers (the frontend does rating >= 4.5), not strings.
     "COERCE_DECIMAL_TO_STRING": False,
 }
 
@@ -306,7 +308,10 @@ EMAIL_HOST_USER = env("DJANGO_EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = env("DJANGO_EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("DJANGO_EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = env("DJANGO_DEFAULT_FROM_EMAIL", "EduNova <no-reply@localhost>")
-EMAIL_ASYNC = env_bool("DJANGO_EMAIL_ASYNC", True)  # send account emails off the request thread
+# U128: emails are sent inside the request by default. Background threads are opt-in (DJANGO_EMAIL_ASYNC=True)
+# because some hosts (PythonAnywhere) never run them in web apps, which would silently drop reset codes and links.
+EMAIL_ASYNC = env_bool("DJANGO_EMAIL_ASYNC", False)
+EMAIL_TIMEOUT = int(env("DJANGO_EMAIL_TIMEOUT", "15"))  # seconds; an unreachable SMTP server must not hang a request
 # Public address of the site, used for links in emails sent outside a request (announcements, reminders).
 # Empty = emails contain no link. Example: https://lms.example.so
 SITE_URL = env("DJANGO_SITE_URL", "")

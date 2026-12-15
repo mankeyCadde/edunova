@@ -13,14 +13,33 @@ from functools import wraps
 
 from django.conf import settings
 from django.contrib import admin
+from django.http import HttpResponseRedirect
 from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.accounts.services import DJANGO_ADMIN_PATH
+from apps.core import frontend
 from apps.core import views as core_views
 
 admin.site.site_header = "EduNova administration"
 admin.site.site_title = "EduNova admin"
 admin.site.index_title = "Back office"
+
+
+def django_admin_login(request, extra_context=None):
+    """U130: /django-admin/login/ never checks a password itself. Django's own form had no rate limit, lockout or
+    audit record, so it could be used to guess the strongest accounts' passwords without limit. Everyone signs in
+    on the LMS sign-in page instead (lockout, throttles, audit log); staff administrators are sent back to the
+    back office afterwards, everyone else to their own dashboard."""
+    user = request.user
+    if user.is_authenticated:
+        if user.is_active and user.is_staff:
+            return HttpResponseRedirect(DJANGO_ADMIN_PATH)
+        return HttpResponseRedirect(frontend.ROLE_DASHBOARDS.get(getattr(user, "role", None), frontend.LOGIN_PAGE))
+    return HttpResponseRedirect(f"{frontend.LOGIN_PAGE}?next={DJANGO_ADMIN_PATH}")
+
+
+admin.site.login = django_admin_login  # instance attribute: AdminSite.get_urls() routes "login/" to it
 
 
 def docs_enabled(view):

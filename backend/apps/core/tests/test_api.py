@@ -36,10 +36,9 @@ class DjangoAdminRoutingTests(TestCase):  # requests go through middleware that 
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response["Location"].startswith("/django-admin/login/"))
 
-    def test_django_admin_login_page_renders(self):
+    def test_django_admin_login_sends_visitors_to_the_lms_sign_in(self):  # U130: no unthrottled password form
         response = self.client.get("/django-admin/login/")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "EduNova administration")
+        self.assertRedirects(response, "/login.html?next=/django-admin/", fetch_redirect_response=False)
 
 
 class ApiDocsTests(TestCase):  # requests go through middleware that reads PlatformSettings

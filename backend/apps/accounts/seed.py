@@ -56,6 +56,7 @@ def run(ctx):
         elif ctx.reset_passwords:
             user.set_password(ctx.password)
         user.first_name, user.last_name, user.status = first, last, status
+        user.email_verified = True  # U127: demo addresses are fictitious and can't receive a confirmation link
         if key in INSTRUCTOR_BIOS:
             user.bio = INSTRUCTOR_BIOS[key]
         if color:

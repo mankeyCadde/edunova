@@ -63,11 +63,6 @@ class PlatformSettings(TimeStampedModel):
         NAIROBI = "Africa/Nairobi", "Africa/Nairobi (EAT, UTC+3)"
         UTC = "UTC", "UTC"
 
-    class Currency(models.TextChoices):
-        USD = "USD", "USD ($)"
-        SOS = "SOS", "SOS (Sh.So.)"
-        KES = "KES", "KES (KSh)"
-
     class SessionTimeout(models.IntegerChoices):
         MIN_30 = 30, "30 minutes"
         HOURS_2 = 120, "2 hours"
@@ -79,7 +74,6 @@ class PlatformSettings(TimeStampedModel):
     support_email = models.EmailField(default="support@edunova.so")
     default_language = models.CharField(max_length=2, choices=Language.choices, default=Language.ENGLISH)
     timezone = models.CharField(max_length=40, choices=TimeZone.choices, default=TimeZone.MOGADISHU)
-    currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.USD)
     logo = models.ImageField(upload_to="branding/", blank=True)  # uploaded from the settings page (Phase 14)
     seo_description = models.CharField(
         max_length=160, blank=True,
@@ -89,7 +83,7 @@ class PlatformSettings(TimeStampedModel):
     # Registration & roles
     allow_student_signups = models.BooleanField(default=True)
     require_email_verification = models.BooleanField(
-        default=False, help_text="Students and instructors must confirm their email before signing in (Phase 14).")
+        default=True, help_text="Students and instructors must confirm their email before signing in (Phase 14).")
     instructor_approval_required = models.BooleanField(default=True)
     allowed_email_domains = models.JSONField(default=list, blank=True, validators=[validate_email_domains],
                                              help_text="Empty = any domain.")
@@ -218,7 +212,7 @@ class AuditLog(models.Model):
         COURSE_RESTORED = "course.restored", "Course restored to draft"
         COURSE_THUMBNAIL_CHANGED = "course.thumbnail_changed", "Course thumbnail changed"
         CURRICULUM_CHANGED = "course.curriculum_changed", "Modules, lessons or materials changed"
-        # Phase 7: enrollment (simulated purchases are recorded, never revenue)
+        # Phase 7: enrollment (every course is free since U137)
         ENROLLMENT_CREATED = "learning.enrolled", "Student enrolled in a course"
         COURSE_COMPLETED = "learning.course_completed", "Student completed a course"
         # Phase 8: quiz authoring (attempts and results live in their own tables)

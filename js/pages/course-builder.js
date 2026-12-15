@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function basicsPayload() {
     return {
       title: $('cTitle').value.trim(), subtitle: $('cSubtitle').value.trim(), category: $('cCategory').value,
-      level: $('cLevel').value, language: $('cLang').value, price: +$('cPrice').value || 0,
+      level: $('cLevel').value, language: $('cLang').value,
       color: state.color, icon: state.icon, objectives: state.objectives.filter(o => o.trim()),
       requirements: $('cReq').value.split('\n').map(r => r.trim()).filter(Boolean)
     };
@@ -131,7 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('pageTitle').textContent = 'Edit course'; $('bcMode').textContent = 'Edit course';
     document.title = 'Edit Course — EduNova Instructor';
     $('cTitle').value = c.title; $('cSubtitle').value = c.subtitle;
-    $('cCategory').value = c.category; $('cLevel').value = c.level; $('cLang').value = c.language; $('cPrice').value = c.price;
+    $('cCategory').value = c.category; $('cLevel').value = c.level; $('cLang').value = c.language;
     $('cReq').value = (c.requirements || []).join('\n');
     state.color = c.color; state.icon = c.icon; state.image = c.thumbnailUrl;
     if ([...$('cIcon').options].some(o => o.value === c.icon)) $('cIcon').value = c.icon;
@@ -821,7 +821,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setSaved('All changes saved');
     } catch (err) {
       apiError(err);
-      LMS.forms.showErrors($('basicsForm'), err, { title: '#cTitle', subtitle: '#cSubtitle', category: '#cCategory', level: '#cLevel', price: '#cPrice', language: '#cLang' });
+      LMS.forms.showErrors($('basicsForm'), err, { title: '#cTitle', subtitle: '#cSubtitle', category: '#cCategory', level: '#cLevel', language: '#cLang' });
       return;
     } finally { LMS.ui.loading(btn, false); }
     go(to);
@@ -840,7 +840,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="flex-grow-1" style="min-width:220px">
           <h4 class="mb-2">${LMS.esc($('cTitle').value)}</h4>
           <p class="text-muted">${LMS.esc($('cSubtitle').value)}</p>
-          <div class="d-flex flex-wrap gap-2">${cat ? `<span class="badge-soft tone-primary">${LMS.esc(cat.name)}</span>` : ''}${$('cLevel').value ? LMS.ui.level($('cLevel').value) : ''}<span class="badge-soft tone-muted">${$('cLang').value}</span><span class="badge-soft tone-success">${+$('cPrice').value ? '$' + $('cPrice').value : 'Free'}</span></div>
+          <div class="d-flex flex-wrap gap-2">${cat ? `<span class="badge-soft tone-primary">${LMS.esc(cat.name)}</span>` : ''}${$('cLevel').value ? LMS.ui.level($('cLevel').value) : ''}<span class="badge-soft tone-muted">${$('cLang').value}</span><span class="badge-soft tone-success">Free</span></div>
         </div>
       </div>
       <div class="row g-3 mb-4">

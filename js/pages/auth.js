@@ -2,8 +2,8 @@
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-brand]').forEach(el => { el.innerHTML = LMS.ui.brand(); });
 
-  // The demo role radio is kept for the design but no longer decides anything:
-  // the server redirects according to the account's real role (decision D3).
+  // Register page: the chosen role is sent with the sign-up. Login page (U129): Student/Teacher never affects
+  // signing in (the server opens the account's own dashboard); it only points "Sign up" at the right form.
   const role = (form) => form.querySelector('input[name="role"]:checked')?.value || 'student';
   const errorToast = (err, title) => LMS.ui.toast(LMS.esc(err.message), err.status === 429 ? 'warning' : 'error', title);
 
@@ -21,35 +21,67 @@ document.addEventListener('DOMContentLoaded', () => {
     if (s.courses > 0) courseCount.textContent = `${LMS.fmt(s.courses)} course${s.courses === 1 ? '' : 's'}`;
   }).catch(() => { /* keep the neutral text */ });
 
-  // Pre-select role from ?role=instructor
+  // Pre-select role from ?role=instructor (student and instructor only: there is no admin choice)
   const r = LMS.qs('role');
-  if (r) { const el = document.querySelector(`input[name="role"][value="${r}"]`); if (el) el.checked = true; }
-
-  document.querySelectorAll('[data-social]').forEach(btn => btn.addEventListener('click', () =>
-    LMS.ui.toast(`${btn.dataset.social} sign-in will be connected when the backend is ready.`, 'info', 'Coming soon')));
+  if (r === 'student' || r === 'instructor') { const el = document.querySelector(`input[name="role"][value="${r}"]`); if (el) el.checked = true; }
+  const signupLink = document.getElementById('signupLink');
+  const loginForm = document.getElementById('loginForm');
+  if (signupLink && loginForm) {
+    const syncSignup = () => { signupLink.href = role(loginForm) === 'instructor' ? 'register.html?role=instructor' : 'register.html'; };
+    loginForm.querySelectorAll('input[name="role"]').forEach(el => el.addEventListener('change', syncSignup));
+    syncSignup();
+  }
 
   // Email confirmation link (Phase 14, D8 page verify-email.html). The token leaves the address bar at once.
+  // U127: separate outcomes (confirmed / already used / expired / not valid) and a "new link" form that works
+  // without signing in. Opened without a link (e.g. from the login page) it shows only that form.
   if (document.body.dataset.page === 'verify-email') {
     const token = new URLSearchParams(location.search).get('token') || '';
     history.replaceState(null, '', location.pathname);
-    const show = (id) => ['confirmWorking', 'confirmDone', 'confirmFailed'].forEach(x => document.getElementById(x).classList.toggle('d-none', x !== id));
+    const $ = (id) => document.getElementById(id);
+    const show = (id) => ['confirmWorking', 'confirmDone', 'confirmFailed'].forEach(x => $(x).classList.toggle('d-none', x !== id));
+    const showResend = () => $('confirmResend').classList.remove('d-none');
     if (!token) {
-      document.getElementById('confirmFailedText').textContent = 'The link is incomplete. Open the link from the email again, or request a new one from your profile.';
+      $('confirmFailedTitle').textContent = 'Confirm your email address';
+      $('confirmFailedText').textContent = 'Use the link in the email we sent you when you signed up. If it has expired or never arrived, ask for a new one here.';
+      $('confirmFailed').querySelector('.icon-box').className = 'icon-box lg tone-primary mb-3';
+      $('confirmFailed').querySelector('.icon-box i').className = 'bi bi-envelope';
+      $('confirmFailedLogin').classList.add('d-none');
       show('confirmFailed');
+      showResend();
     } else {
       LMS.ready.then(() => LMS.api.confirmEmail(token)).then(res => {
-        document.getElementById('confirmDoneText').textContent = res.detail;
+        if (res.result === 'already_confirmed') $('confirmDone').querySelector('h1').textContent = 'Link already used';
+        $('confirmDoneText').textContent = res.detail;
         if (LMS.session.authenticated && LMS.session.user) {
-          const next = document.getElementById('confirmNext');
+          const next = $('confirmNext');
           next.textContent = 'Go to your dashboard';
           next.href = LMS.safePath(LMS.session.user.dashboardUrl);
         }
         show('confirmDone');
       }).catch(err => {
-        document.getElementById('confirmFailedText').textContent = err.message;
+        const code = err.data?.code;
+        $('confirmFailedTitle').textContent = code === 'link_expired' ? 'This link has expired'
+          : code === 'link_used' ? 'Link already used' : "This link can't be used";
+        $('confirmFailedText').textContent = err.message;
         show('confirmFailed');
+        if (['link_expired', 'invalid_link', 'link_used'].includes(code)) showResend();
       });
     }
+    const resendForm = $('resendForm');
+    resendForm.onValid = async (form) => {
+      const btn = form.querySelector('[type="submit"]');
+      LMS.ui.loading(btn, true, 'Sending...');
+      try {
+        const res = await LMS.api.resendVerification(form.resendEmail.value.trim());  // same answer for every address
+        $('resendDone').textContent = res.detail;
+        $('resendDone').classList.remove('d-none');
+        form.classList.add('d-none');
+      } catch (err) {
+        LMS.ui.loading(btn, false);
+        errorToast(err, err.status === 429 ? 'Please wait' : 'Could not send');
+      }
+    };
   }
 
   // Login

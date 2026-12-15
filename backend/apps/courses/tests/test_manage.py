@@ -55,6 +55,9 @@ class ManageFixture(TestCase):
         cls.pending_instr = User.objects.create_user("yusuf@mail.so", PASSWORD, role="instructor", status="pending")
         cls.student = User.objects.create_user("student@edunova.so", PASSWORD)
         cls.admin = User.objects.create_user("khadar@edunova.so", PASSWORD, role="admin")
+        User.objects.update(email_verified=True)  # fixture users are existing, confirmed accounts (U127)
+        for u in (cls.amina, cls.farah, cls.pending_instr, cls.student, cls.admin,):
+            u.refresh_from_db()  # the in-memory objects too (a later .save() must not undo it)
         cls.web = Category.objects.create(slug="web", name="Web Development", icon="bi-code-slash", color="c-blue")
         cls.data = Category.objects.create(slug="data", name="Data Science", icon="bi-bar-chart-line", color="c-indigo")
 
@@ -95,7 +98,7 @@ class ManageFixture(TestCase):
 
     def course_payload(self, **over):
         data = {"title": "Introduction to Testing", "subtitle": "Write reliable software with automated tests and good habits.",
-                "category": "web", "level": "Beginner", "language": "English", "price": 29, "color": "c-teal",
+                "category": "web", "level": "Beginner", "language": "English", "color": "c-teal",
                 "icon": "bi-bug", "objectives": ["Write unit tests"], "requirements": ["A laptop"]}
         data.update(over)
         return data
@@ -232,8 +235,7 @@ class CraftedRequestTests(ManageFixture):
 class ValidationTests(ManageFixture):
     def test_create_course_validation(self):
         client = self.client_for(self.amina)
-        cases = [({"title": "Too short"}, "title"), ({"subtitle": "Short"}, "subtitle"), ({"price": 501}, "price"),
-                 ({"price": -1}, "price"), ({"category": "nope"}, "category"), ({"level": "Expert"}, "level"),
+        cases = [({"title": "Too short"}, "title"), ({"subtitle": "Short"}, "subtitle"), ({"category": "nope"}, "category"), ({"level": "Expert"}, "level"),
                  ({"color": "c-pink"}, "color"), ({"icon": "fa-star"}, "icon"), ({"language": "French"}, "language"),
                  ({"objectives": ["x"] * 21}, "objectives"), ({"objectives": ["x" * 201]}, "objectives")]
         for over, field in cases:

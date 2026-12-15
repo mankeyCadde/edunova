@@ -49,7 +49,7 @@ def send(batch, *, background=True):
         return
 
     def go():
-        if background and getattr(settings, "EMAIL_ASYNC", True):
+        if background and getattr(settings, "EMAIL_ASYNC", False):
             threading.Thread(target=_send, args=(batch,), daemon=True).start()
         else:
             _send(batch)

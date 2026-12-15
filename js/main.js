@@ -160,7 +160,7 @@ LMS.catalogCategory = (id) => LMS.catalog.categories.find(c => c.id === id);
 LMS.ready = LMS.boot();
 
 LMS.api = {
-  // Public catalog (Phase 5). params: { search, category: [..], level: [..], price, minRating, featured, sort, page, pageSize }
+  // Public catalog (Phase 5). params: { search, category: [..], level: [..], minRating, featured, sort, page, pageSize }
   getCourses: (params = {}) => {
     const q = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
@@ -176,7 +176,7 @@ LMS.api = {
   getPublicStats: () => LMS.http.get('/stats/public/', { authRedirect: false }),
   // Learning (Phase 7): enrolled student's own data only
   getEnrollments: (params = {}) => LMS.http.get(`/learn/enrollments/${params.course ? `?course=${encodeURIComponent(params.course)}` : ''}`),
-  enroll: (courseId, expectedPrice) => LMS.http.post(`/learn/courses/${encodeURIComponent(courseId)}/enroll/`, { expectedPrice }),
+  enroll: (courseId) => LMS.http.post(`/learn/courses/${encodeURIComponent(courseId)}/enroll/`, {}),  // free (U137)
   getLearnCourse: (courseId) => LMS.http.get(`/learn/courses/${encodeURIComponent(courseId)}/`),
   getLesson: (id, opts) => LMS.http.get(`/learn/lessons/${encodeURIComponent(id)}/`, opts),
   completeLesson: (id) => LMS.http.post(`/learn/lessons/${encodeURIComponent(id)}/complete/`),
@@ -300,6 +300,7 @@ LMS.api = {
   changeEmail: (body) => LMS.http.post('/auth/email/change/', body),
   resendConfirmation: () => LMS.http.post('/auth/email/resend/'),
   confirmEmail: (token) => LMS.http.post('/auth/email/confirm/', { token }, { authRedirect: false }),
+  resendVerification: (email) => LMS.http.post('/auth/email/verification/resend/', { email }, { authRedirect: false }),
   deleteAccount: (body) => LMS.http.post('/auth/me/delete/', body),
   uploadLogo: (file) => LMS.http.upload('/admin/settings/logo/', file),
   removeLogo: () => LMS.http.del('/admin/settings/logo/'),
@@ -343,7 +344,8 @@ LMS.ui.avatar = (name, size = '', color, photo) => LMS.safeMedia(photo)
 
 LMS.ui.level = (level) => `<span class="badge-soft level-${LMS.esc(level.toLowerCase())}"><i class="bi bi-reception-${level === 'Beginner' ? 2 : level === 'Intermediate' ? 3 : 4}"></i>${LMS.esc(level)}</span>`;
 
-LMS.ui.price = (p) => p === 0 ? '<span class="price free">Free</span>' : `<span class="price">${LMS.config.currency}${p}</span>`;
+// Every course is free (U137): no prices or currency anywhere, just the "Free" label.
+LMS.ui.free = () => '<span class="price free">Free</span>';
 
 /** Background style for an uploaded course thumbnail. Only the server's own /media/ paths are accepted,
  *  so a URL can never break out of the CSS url() (U32-style defence in depth). */
@@ -384,7 +386,7 @@ LMS.ui.courseCard = (c) => {
         </div>
         <div class="course-footer">
           <div class="d-flex align-items-center gap-1"><span class="rating-value">${LMS.ui.ratingText(c.rating)}</span>${LMS.ui.stars(c.rating)}<span class="small text-muted">(${LMS.fmt(c.reviews)})</span></div>
-          ${LMS.ui.price(c.price)}
+          ${LMS.ui.free()}
         </div>
       </div>
     </article>`;

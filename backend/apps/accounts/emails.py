@@ -1,8 +1,9 @@
 """Outgoing account emails.
 
-Emails are sent on a background thread when settings.EMAIL_ASYNC is True (dev/prod), so the
-forgot-password response takes the same time whether or not the account exists. Tests use
-EMAIL_ASYNC=False so mail.outbox can be inspected.
+Sent inside the request by default (EMAIL_ASYNC=False, U128): some hosts, PythonAnywhere among them, do not
+run background threads in web apps, and a thread that never runs would silently drop password-reset codes and
+confirmation links. EMAIL_ASYNC=True (a server that does run threads) sends them on a background thread
+instead. Delivery failures are logged and never break the request; SMTP waits at most EMAIL_TIMEOUT seconds.
 """
 import logging
 import threading
@@ -22,7 +23,7 @@ def _dispatch(send):
         except Exception:  # never crash the request because of email delivery
             logger.exception("Sending account email failed")
 
-    if getattr(settings, "EMAIL_ASYNC", True):
+    if getattr(settings, "EMAIL_ASYNC", False):
         threading.Thread(target=run, daemon=True).start()
     else:
         run()
@@ -85,3 +86,18 @@ def send_email_change_notice(user, old_address: str, new_address: str, done: boo
         "If this was not you, reset your password now and contact support.\n\n— EduNova"
     )
     _dispatch(lambda: send_mail(subject, body, None, [old_address]))
+
+
+def send_signup_attempt_notice(user):
+    """U127: someone tried to sign up with an address that already has an account. The sign-up page does not
+    say so (no account discovery); the owner learns it here, with what to do if it was them."""
+    subject = "Someone tried to create an EduNova account with your email"
+    body = (
+        f"Hello {user.first_name or 'there'},\n\n"
+        f"Someone tried to create a new EduNova account with this email address ({user.email}), "
+        "but an account already exists for it.\n\n"
+        "If this was you: sign in with your existing account, or use \"Forgot password\" on the sign-in page "
+        "to choose a new password.\n"
+        "If this was not you, you can ignore this email. Nothing was changed.\n\n— EduNova"
+    )
+    _dispatch(lambda: send_mail(subject, body, None, [user.email]))

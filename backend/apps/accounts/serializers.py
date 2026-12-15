@@ -3,8 +3,10 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from apps.core import frontend
+from apps.core.services import get_platform_settings
 
 from .models import InstructorProfile, User, UserPreferences, phone_validator
+from .validators import FLOOR as PASSWORD_FLOOR
 
 ROLE_LABELS = {"student": "Student", "instructor": "Instructor", "admin": "Administrator"}  # as in js/data.js
 
@@ -106,18 +108,25 @@ class EmailConfirmSerializer(StrictMixin, serializers.Serializer):
     token = serializers.CharField(max_length=500)
 
 
+class VerificationResendSerializer(StrictMixin, serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+    def validate_email(self, value):
+        return normalized_email(value)
+
+
 class DeleteAccountSerializer(StrictMixin, serializers.Serializer):
     current_password = serializers.CharField(max_length=128, trim_whitespace=False)
 
 
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
-    password = serializers.CharField(max_length=128, trim_whitespace=False)
+    # Same floor as every password the platform accepts (validators.FLOOR, U135): no account can have a shorter one.
+    password = serializers.CharField(min_length=PASSWORD_FLOOR, max_length=128, trim_whitespace=False)
     remember = serializers.BooleanField(required=False, default=True)
     # Over-long values are not an error: safe_redirect_path() ignores them (falls back to the dashboard).
     next = serializers.CharField(required=False, allow_blank=True, max_length=2000)
-    # The login page still sends its demo role radio; it is ignored (D3): the role comes from the account.
-    role = serializers.CharField(required=False, allow_blank=True, max_length=20)
+    # No role field (U129): the account's own role decides where a sign-in goes. Any "role" a client sends is ignored.
 
     def validate_email(self, value):
         return normalized_email(value)
@@ -135,7 +144,9 @@ class RegisterSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         value = normalized_email(value)
-        if User.objects.filter(email=value).exists():
+        # U127: while email verification is required (the default) a taken address gets the same answer as a new
+        # one (services.register_user); only without verification would that be impossible, so say it plainly.
+        if not get_platform_settings().require_email_verification and User.objects.filter(email=value).exists():
             raise serializers.ValidationError("An account with this email already exists. Try logging in instead.")
         return value
 

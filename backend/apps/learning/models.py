@@ -4,8 +4,8 @@ Rules that the database itself enforces (CheckConstraint / UniqueConstraint) are
 services for friendly errors; the constraints are the last line of defence against bugs and
 crafted requests.
 
-Money (§4.9): a paid course creates a SimulatedPurchase. No money moves and these rows are NEVER
-counted as revenue. Real payments would live in a separate future `payments` app.
+Every course is free (U137): enrolling never involves a price or a purchase. The SimulatedPurchase
+table of earlier versions was removed (learning 0003); old "simulated" enrollments became "free".
 """
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -26,7 +26,6 @@ class Enrollment(models.Model):
 
     class AccessType(models.TextChoices):
         FREE = "free", "Free course"
-        SIMULATED = "simulated", "Simulated purchase (no payment)"
         ADMIN_GRANT = "admin_grant", "Granted by an administrator"
 
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="enrollments")
@@ -46,7 +45,7 @@ class Enrollment(models.Model):
             models.CheckConstraint(condition=Q(progress__gte=0, progress__lte=100), name="enrollment_progress_range"),
             models.CheckConstraint(condition=Q(status__in=["not-started", "in-progress", "completed"]),
                                    name="enrollment_status_valid"),
-            models.CheckConstraint(condition=Q(access_type__in=["free", "simulated", "admin_grant"]),
+            models.CheckConstraint(condition=Q(access_type__in=["free", "admin_grant"]),
                                    name="enrollment_access_type_valid"),
             # completed <=> completed_at is set
             models.CheckConstraint(condition=(Q(status="completed") & Q(completed_at__isnull=False))
@@ -56,23 +55,6 @@ class Enrollment(models.Model):
 
     def __str__(self):
         return f"{self.student_id} → {self.course_id} ({self.status}, {self.progress}%)"
-
-
-class SimulatedPurchase(models.Model):
-    """Demo "purchase" of a paid course (D5). Not revenue, ever (§4.9)."""
-
-    enrollment = models.OneToOneField(Enrollment, on_delete=models.CASCADE, related_name="simulated_purchase")
-    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
-    course = models.ForeignKey(Course, on_delete=models.PROTECT, related_name="simulated_purchases")
-    list_price = models.DecimalField(max_digits=6, decimal_places=2)
-    currency = models.CharField(max_length=3)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        constraints = [models.CheckConstraint(condition=Q(list_price__gt=0), name="simulated_purchase_price_positive")]
-
-    def __str__(self):
-        return f"Simulated purchase {self.list_price} {self.currency} (not revenue)"
 
 
 class LessonProgress(models.Model):

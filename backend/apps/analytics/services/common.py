@@ -8,9 +8,6 @@ from django.utils import timezone
 
 from apps.core.services import get_platform_settings
 
-REAL_REVENUE = 0  # §4.9: no payments app yet → revenue is 0; simulated sales are reported separately
-
-
 def zone():
     return ZoneInfo(get_platform_settings().timezone)
 

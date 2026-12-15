@@ -28,7 +28,7 @@ class QueryCountTests(GradebookFixture):
         for _ in range(n):
             self.round += 1
             r = self.round
-            course = self.make_course(f"Grown Course Number {r}", price=0)
+            course = self.make_course(f"Grown Course Number {r}")
             first = Lesson.objects.filter(module__course=course).order_by("module__order", "order").first()
             LessonResource.objects.create(lesson=first, title=f"Link {r}", kind="link", url="https://example.com/")
             quiz = self.quiz(course, f"Quiz {r}", module=1)

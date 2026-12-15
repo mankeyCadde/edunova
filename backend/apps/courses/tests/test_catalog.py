@@ -39,19 +39,22 @@ class CatalogFixture(TestCase):
         cls.pending_instructor = User.objects.create_user("yusuf@mail.so", PASSWORD, role="instructor", status="pending")
         cls.student = User.objects.create_user("student@edunova.so", PASSWORD, first_name="Abdirahman", last_name="Ali")
         cls.admin = User.objects.create_user("khadar@edunova.so", PASSWORD, role="admin")
+        User.objects.update(email_verified=True)  # fixture users are existing, confirmed accounts (U127)
+        for u in (cls.amina, cls.farah, cls.pending_instructor, cls.student, cls.admin,):
+            u.refresh_from_db()  # the in-memory objects too (a later .save() must not undo it)
         cls.web = Category.objects.create(slug="web", name="Web Development", icon="bi-code-slash", color="c-blue", order=0)
         cls.data = Category.objects.create(slug="data", name="Data Science", icon="bi-bar-chart-line", color="c-indigo", order=1)
         now = timezone.now()
 
         def course(title, **kw):
             defaults = dict(instructor=cls.amina, category=cls.web, subtitle=f"{title} short description", level="Beginner",
-                            price=0, status="published", published_at=now)
+                            status="published", published_at=now)
             defaults.update(kw)
             return Course.objects.create(title=title, **defaults)
 
-        cls.bootcamp = course("Web Bootcamp", price=49, is_featured=True, published_at=now - timedelta(days=30))
-        cls.js = course("JavaScript Async", level="Advanced", price=59, published_at=now - timedelta(days=5))
-        cls.python = course("Python Data Analysis", instructor=cls.farah, category=cls.data, level="Intermediate", price=19,
+        cls.bootcamp = course("Web Bootcamp", is_featured=True, published_at=now - timedelta(days=30))
+        cls.js = course("JavaScript Async", level="Advanced", published_at=now - timedelta(days=5))
+        cls.python = course("Python Data Analysis", instructor=cls.farah, category=cls.data, level="Intermediate",
                             published_at=now - timedelta(days=1))
         cls.draft = course("Secret Draft Course", status="draft", published_at=None)
         Course.objects.filter(pk=cls.bootcamp.pk).update(students_count=500, rating_avg=4.9, rating_count=10)
@@ -88,8 +91,6 @@ class ModelIntegrityTests(CatalogFixture):
 
     def test_course_constraints(self):
         pk = self.bootcamp.pk
-        self.assert_db_rejects(Course, pk, price=501)
-        self.assert_db_rejects(Course, pk, price=-1)
         self.assert_db_rejects(Course, pk, status="deleted")
         self.assert_db_rejects(Course, pk, level="Expert")
         self.assert_db_rejects(Course, pk, color="c-pink")
@@ -172,9 +173,10 @@ class CatalogApiTests(CatalogFixture):
         self.assertEqual(body["count"], 3)
         card = next(c for c in body["results"] if c["id"] == self.bootcamp.pk)
         for key in ("id", "title", "description", "category", "level", "instructor", "instructorInfo", "hours", "lessons",
-                    "rating", "reviews", "students", "price", "color", "icon", "featured", "updated"):
+                    "rating", "reviews", "students", "color", "icon", "featured", "updated"):
             self.assertIn(key, card)
-        self.assertEqual((card["category"], card["price"], card["rating"], card["lessons"]), ("web", 49.0, 4.9, 3))
+        self.assertNotIn("price", card)  # U137: every course is free
+        self.assertEqual((card["category"], card["rating"], card["lessons"]), ("web", 4.9, 3))
         self.assertEqual(card["instructorInfo"]["name"], "Dr. Amina Yusuf")
         self.assertEqual(card["instructorInfo"]["title"], "Senior Software Engineer")
         self.assertNotIn("Secret Draft Course", json.dumps(body))
@@ -193,8 +195,7 @@ class CatalogApiTests(CatalogFixture):
         self.assertEqual({c["id"] for c in self.client.get(f"{API}/courses/?category=web&category=data").json()["results"]}, {b, j, p})
         self.assertEqual(ids(level="Advanced"), {j})
         self.assertEqual({c["id"] for c in self.client.get(f"{API}/courses/?level=Advanced&level=Intermediate").json()["results"]}, {j, p})
-        self.assertEqual(ids(price="free"), set())
-        self.assertEqual(ids(price="paid"), {b, j, p})
+        self.assertEqual(ids(price="paid"), {b, j, p})  # U137: no price filter; an old link just shows everything
         self.assertEqual(ids(minRating="4.8"), {b})
         self.assertEqual(ids(featured="true"), {b})
         self.assertEqual(ids(instructor=self.farah.pk), {p})
@@ -216,8 +217,8 @@ class CatalogApiTests(CatalogFixture):
         self.assertEqual(order("popular"), [b, j, p])
         self.assertEqual(order("rating"), [b, j, p])  # unrated last
         self.assertEqual(order("newest"), [p, j, b])
-        self.assertEqual(order("price-asc"), [p, b, j])
-        self.assertEqual(order("price-desc"), [j, b, p])
+        for gone in ("price-asc", "price-desc"):  # U137: no prices, so no price sorting
+            self.assertEqual(self.get("/courses/", sort=gone).status_code, 400)
         self.assertEqual([c["id"] for c in self.get("/courses/").json()["results"]], [b, j, p])  # default = popular
 
     def test_pagination(self):
@@ -229,7 +230,7 @@ class CatalogApiTests(CatalogFixture):
         self.assertEqual(len(self.get("/courses/", pageSize=1000).json()["results"]), 3)  # capped at 50
 
     def test_invalid_filter_values_are_rejected(self):
-        for params in ({"level": "Expert"}, {"price": "cheap"}, {"sort": "random"}, {"minRating": "9"}, {"instructor": "x"}):
+        for params in ({"level": "Expert"}, {"sort": "random"}, {"minRating": "9"}, {"instructor": "x"}):
             with self.subTest(params=params):
                 response = self.get("/courses/", **params)
                 self.assertEqual(response.status_code, 400)
@@ -283,7 +284,7 @@ class CatalogApiTests(CatalogFixture):
         self.assertEqual([t["name"] for t in self.get("/testimonials/").json()], ["Fartun"])
         self.assertEqual(self.get("/stats/public/").json(), {"students": 1, "courses": 3, "instructors": 2, "categories": 2,
                                                             # bootcamp was published 30 days ago: outside the window
-                                                            "newCoursesThisMonth": 2, "freeCourses": 0})
+                                                            "newCoursesThisMonth": 2, "freeCourses": 3})  # U137: all free
 
     def test_public_endpoints_need_no_login_and_expose_no_emails(self):
         for path in ("/categories/", "/courses/", f"/courses/{self.bootcamp.pk}/", f"/courses/{self.bootcamp.pk}/related/",
@@ -311,7 +312,7 @@ class WriteProtectionTests(CatalogFixture):
                    "owner instructor": self.client_for(self.amina), "other instructor": self.client_for(self.farah),
                    "LMS admin": self.client_for(self.admin)}
         clients["anonymous"].boot()
-        payload = json.dumps({"title": "Hacked", "price": 0, "status": "published"})
+        payload = json.dumps({"title": "Hacked", "status": "published"})
         for who, client in clients.items():
             headers = {"X-CSRFToken": client.cookies["csrftoken"].value}
             for path in paths:
@@ -396,7 +397,7 @@ class DemoSeedTests(TestCase):
         bootcamp = Course.objects.get(pk=1)  # prototype ids kept
         self.assertEqual((bootcamp.title[:28], bootcamp.lessons_count, bootcamp.instructor.email),
                          ("Complete Web Development Boo", 16, "amina.yusuf@edunova.so"))
-        self.assertEqual(Course.objects.get(pk=3).price, 0)
+        self.assertFalse(hasattr(Course.objects.get(pk=3), "price"))  # U137: no prices in the demo data either
         self.assertEqual(set(Course.objects.filter(is_featured=True).values_list("pk", flat=True)), {1, 2, 3, 4, 6})
         self.assertTrue(User.objects.get(email="student@edunova.so").check_password("Demo-Str0ng-Passw0rd!"))
         self.assertEqual(User.objects.get(email="yusuf.w@mail.so").status, "pending")

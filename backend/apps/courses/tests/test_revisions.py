@@ -48,7 +48,7 @@ class RevisionFixture(ManageFixture):
 class ClassificationTests(RevisionFixture):
     def test_every_course_field(self):
         c = revisions.classify
-        for field in ("title", "subtitle", "category", "level", "language", "price"):
+        for field in ("title", "subtitle", "category", "level", "language"):
             self.assertEqual(c(field, "a", "b"), "significant", field)
             self.assertEqual(c(field, "a", "a"), "same", field)
         text = "Students learn how to build responsive layouts with flexbox and grid in real projects."
@@ -92,15 +92,14 @@ class ClassificationTests(RevisionFixture):
 
 class ProposalTests(RevisionFixture):
     def test_significant_basics_wait_while_students_and_visitors_keep_the_old_version(self):
-        r = self.call(self.inst, "patch", f"/courses/{self.course.pk}/", {"title": "A Brand New Course Title", "price": 49})
+        r = self.call(self.inst, "patch", f"/courses/{self.course.pk}/", {"title": "A Brand New Course Title"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["title"], "A Brand New Course Title")        # the builder sees the proposal
         self.assertEqual(r.json()["revision"]["status"], "draft")
         self.course.refresh_from_db()
         self.assertEqual(self.course.title, "Amina's Published Course")        # live untouched
-        self.assertEqual(float(self.course.price), 0)
         self.assertEqual(self.public_title(), "Amina's Published Course")
-        self.assertEqual(self.rev().changes["course"], {"title": "A Brand New Course Title", "price": "49.00"})
+        self.assertEqual(self.rev().changes["course"], {"title": "A Brand New Course Title"})
 
     def test_minor_correction_goes_live_with_before_after_audit(self):
         new = self.course.description.replace("explains", "describes")

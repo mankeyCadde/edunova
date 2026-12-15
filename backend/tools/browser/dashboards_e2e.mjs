@@ -3,7 +3,7 @@
 // distribution), students page (KPIs, grades, detail modal with item scores, CSV with BOM), gradebook
 // (course picker, computed vs adjusted cells, live final, save override, reset, invalid input), instructor
 // analytics (filters), admin dashboard (daily active users, health, sidebar status) and reports (filters,
-// revenue $0, CSV), role isolation, mobile layout (headless Chromium).
+// course completions instead of revenue since U137, CSV), role isolation, mobile layout (headless Chromium).
 // Usage: node dashboards_e2e.mjs <baseUrl> <password>
 // Run against a THROWAWAY copy of the demo database (fixtures in BACKEND_PROGRESS.md §13).
 import { launch } from './cdp.mjs';
@@ -191,9 +191,9 @@ try {
   await page.goto(`${base}/instructor/analytics.html`, { settle: 1500 });
   await page.waitFor(`document.getElementById('kEnroll').innerText !== '—'`, 10000);
   const an = (await api('GET', '/instructor/analytics/?months=12')).data;
-  check('analytics: tiles from the API, revenue $0', (await text('#kEnroll')) === fmt(an.newEnrollments) && (await text('#kCompletion')) === `${an.completionRate}%`
-    && (await text('#kRevenue')) === '$0', `${await text('#kEnroll')} ${await text('#kRevenue')}`);
-  check('analytics: simulated sales shown apart, never as revenue', (await ev(`document.getElementById('kRevenue').title`)).includes('Simulated purchases (not revenue)'));
+  check('analytics: tiles from the API, certificates instead of revenue (U137)', (await text('#kEnroll')) === fmt(an.newEnrollments) && (await text('#kCompletion')) === `${an.completionRate}%`
+    && (await text('#kCertificates')) === fmt(an.certificatesIssued), `${await text('#kEnroll')} ${await text('#kCertificates')}`);
+  check('analytics: no money anywhere on the page', !/[$€£]|revenue|simulated/i.test(await text('main')), (await text('main')).match(/.{0,30}([$€£]|revenue|simulated).{0,30}/i)?.[0]);
   check('analytics: course filter = own courses', (await ev(`document.querySelectorAll('#anCourse option').length`)) === an.courses.length + 1);
   await select('#anRange', '3');
   const an3 = (await api('GET', '/instructor/analytics/?months=3')).data;
@@ -225,16 +225,16 @@ try {
   await page.goto(`${base}/admin/reports.html`, { settle: 1500 });
   await page.waitFor(`document.getElementById('rpUsers').innerText !== '—'`, 10000);
   const rep = (await api('GET', '/admin/reports/?months=12')).data;
-  check('reports: tiles from the API, revenue $0', (await text('#rpUsers')) === fmt(rep.totals.users) && (await text('#rpEnroll')) === fmt(rep.totals.enrollments)
-    && (await text('#rpCerts')) === fmt(rep.totals.certificates) && (await text('#rpRevenue')) === '$0', `${await text('#rpUsers')} ${await text('#rpEnroll')} ${await text('#rpCerts')}`);
-  check('reports: top courses from the API, real revenue only', (await ev(`document.querySelectorAll('#rpTop tr').length`)) === rep.topCourses.length
-    && !/\$\d+(\.\d)?k/.test(await text('#rpTop')), await text('#rpTop'));
+  check('reports: tiles from the API, completions instead of revenue (U137)', (await text('#rpUsers')) === fmt(rep.totals.users) && (await text('#rpEnroll')) === fmt(rep.totals.enrollments)
+    && (await text('#rpCerts')) === fmt(rep.totals.certificates) && (await text('#rpCompletions')) === fmt(rep.totals.completions), `${await text('#rpUsers')} ${await text('#rpEnroll')} ${await text('#rpCerts')} ${await text('#rpCompletions')}`);
+  check('reports: top courses from the API with completions, no money', (await ev(`document.querySelectorAll('#rpTop tr').length`)) === rep.topCourses.length
+    && !/[$€£]|revenue|simulated/i.test(await text('main')), await text('#rpTop'));
   await select('#rpRange', '3');
   const rep3 = (await api('GET', '/admin/reports/?months=3')).data;
   await page.waitFor(`document.getElementById('rpEnroll').innerText === ${JSON.stringify(fmt(rep3.totals.enrollments))}`, 8000);
   check('reports: range filter', true);
   const rcsv = await csvHead('/admin/reports/export.csv?months=3');
-  check('reports: CSV with BOM and the simulated column kept apart', rcsv.bom && rcsv.first === 'Month,New users,Enrollments,Certificates issued,Revenue (USD),Simulated sales (not revenue)' && rcsv.lines === 4, JSON.stringify(rcsv));
+  check('reports: CSV with BOM, completions instead of money columns', rcsv.bom && rcsv.first === 'Month,New users,Enrollments,Certificates issued,Course completions' && rcsv.lines === 4, JSON.stringify(rcsv));
   check('admin pages: console clean', unexpected(e0).length === 0, unexpected(e0).join(' | '));
   check('admin: instructor analytics refused', (await api('GET', '/instructor/dashboard/')).status === 403);
   await logout();

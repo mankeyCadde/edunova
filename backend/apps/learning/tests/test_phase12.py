@@ -192,16 +192,16 @@ class ReviewTests(Phase12Fixture):
         self.assertNotIn("@", r.content.decode())
         me = self.client_for(self.student).get(f"{API}/courses/{self.free.pk}/reviews/").json()
         self.assertEqual((me["mine"]["rating"], me["canReview"]), (5, False))
-        self.enrolled(course=self.paid)
-        self.assertTrue(self.client_for(self.student).get(f"{API}/courses/{self.paid.pk}/reviews/").json()["canReview"])
+        self.enrolled(course=self.advanced)
+        self.assertTrue(self.client_for(self.student).get(f"{API}/courses/{self.advanced.pk}/reviews/").json()["canReview"])
         self.assertEqual(self.client_for().get(f"{API}/courses/{self.draft.pk}/reviews/").status_code, 404)
         self.assertEqual(self.client_for().get(f"{API}/courses/99999/reviews/").status_code, 404)
 
     def test_public_course_and_instructor_ratings(self):
-        self.enrolled(); self.enrolled(course=self.paid); self.enrolled(self.other_student)
+        self.enrolled(); self.enrolled(course=self.advanced); self.enrolled(self.other_student)
         self.post(self.student, self.free, {"rating": 5})
         self.post(self.other_student, self.free, {"rating": 3})
-        self.post(self.student, self.paid, {"rating": 2})
+        self.post(self.student, self.advanced, {"rating": 2})
         course = self.client_for().get(f"{API}/courses/{self.free.pk}/").json()
         self.assertEqual((course["rating"], course["reviews"]), (4.0, 2))
         self.assertEqual(course["instructorInfo"]["rating"], 3.3)  # (5 + 3 + 2) / 3 reviews
@@ -240,7 +240,7 @@ class AchievementTests(Phase12Fixture):
         # 19:30 UTC = 22:30 in Mogadishu (UTC+3): night there, evening in UTC.
         night = datetime(2026, 12, 1, 19, 30, tzinfo=ZoneInfo("UTC"))
         for i in range(10):
-            LessonProgress.objects.create(enrollment=self.enrolled(course=self.make_course(f"Night Course {i}", 0)),
+            LessonProgress.objects.create(enrollment=self.enrolled(course=self.make_course(f"Night Course {i}")),
                                           lesson=Course.objects.get(title=f"Night Course {i}").modules.first().lessons.first(),
                                           completed=True, completed_at=night)
         ach.on_lesson_completed(e, row.lesson)
@@ -289,8 +289,8 @@ class AchievementTests(Phase12Fixture):
 class ProgressApiTests(Phase12Fixture):
     def test_progress_page_payload(self):
         done = self.finish(self.enrolled())
-        half = self.enrolled(course=self.paid)
-        lessons = list(self.paid.modules.order_by("order").first().lessons.order_by("order"))
+        half = self.enrolled(course=self.advanced)
+        lessons = list(self.advanced.modules.order_by("order").first().lessons.order_by("order"))
         with self.captureOnCommitCallbacks(execute=True):
             services.complete_lesson(half, lessons[0])
         StudyActivity.objects.create(student=self.student, date=services.platform_today(), seconds=5400)
@@ -299,7 +299,7 @@ class ProgressApiTests(Phase12Fixture):
         self.assertEqual(r.status_code, 200)
         d = r.json()
         self.assertEqual((d["coursesCount"], d["overallProgress"], d["lessonsCompleted"], d["certificates"]), (2, 62, 5, 1))
-        self.assertEqual(d["nextCertificate"], {"courseId": self.paid.pk, "title": self.paid.title, "progress": 25})
+        self.assertEqual(d["nextCertificate"], {"courseId": self.advanced.pk, "title": self.advanced.title, "progress": 25})
         self.assertEqual(len(d["weeklyHours"]), 12)
         self.assertEqual(d["weeklyHours"][-1]["hours"], 1.5)
         self.assertEqual(d["streak"], 1)
@@ -307,7 +307,7 @@ class ProgressApiTests(Phase12Fixture):
         self.assertTrue(d["achievements"][0]["earned"])
         codes = {c["courseId"]: c["certificateCode"] for c in d["courses"]}
         self.assertEqual(codes[self.free.pk], Certificate.objects.get(enrollment=done).code)
-        self.assertIsNone(codes[self.paid.pk])
+        self.assertIsNone(codes[self.advanced.pk])
         for key in ("quizzesPassed", "quizzesTaken", "quizAverage", "xp", "lessonsThisWeek"):
             self.assertIn(key, d)
         self.assertEqual(self.call(self.client_for(self.amina), "get", "/progress/").status_code, 403)

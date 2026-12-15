@@ -100,7 +100,7 @@ function courses() {
 
   const rowHtml = (c) => `<tr data-id="${c.id}">
       <td><div class="d-flex align-items-center gap-3"><div class="thumb sm ${LMS.esc(c.color)}" style="width:64px${LMS.ui.thumbImage(c)}"><i class="bi ${LMS.esc(c.icon)}"></i></div>
-        <div class="min-w-0"><div class="fw-semibold small text-truncate" style="max-width:300px">${LMS.esc(c.title)}</div><div class="small-xs text-muted">${LMS.esc(c.categoryName)} · ${LMS.esc(c.level)} · ${c.price ? '$' + c.price : 'Free'}</div></div></div></td>
+        <div class="min-w-0"><div class="fw-semibold small text-truncate" style="max-width:300px">${LMS.esc(c.title)}</div><div class="small-xs text-muted">${LMS.esc(c.categoryName)} · ${LMS.esc(c.level)} · Free</div></div></div></td>
       <td class="hide-mobile small">${LMS.fmt(c.modules)}</td>
       <td class="small">${LMS.fmt(c.students)}</td>
       <td class="hide-mobile small">${c.rating != null ? `<i class="bi bi-star-fill text-warning me-1"></i>${LMS.ui.ratingText(c.rating)}` : '—'}</td>
@@ -149,7 +149,6 @@ function courses() {
           document.getElementById('edTitle').value = current.title;
           edCat.value = current.category;
           document.getElementById('edLevel').value = current.level;
-          document.getElementById('edPrice').value = current.price;
           document.getElementById('edStatus').value = current.status === 'published' ? 'Published' : 'Draft';
           document.getElementById('edDesc').value = current.subtitle || '';
           document.getElementById('edModules').innerHTML = current.curriculum.length ? current.curriculum.map((m, mi) => `
@@ -197,7 +196,7 @@ function courses() {
     try {
       const saved = await LMS.http.patch(`/manage/courses/${current.id}/`, {
         title: document.getElementById('edTitle').value.trim(), category: edCat.value,
-        level: document.getElementById('edLevel').value, price: +document.getElementById('edPrice').value,
+        level: document.getElementById('edLevel').value,
         subtitle: document.getElementById('edDesc').value.trim()
       });
       const wanted = document.getElementById('edStatus').value;
@@ -214,7 +213,7 @@ function courses() {
       modal.hide(); await load();
       LMS.ui.toast(note, 'success', 'Saved');
     } catch (err) {
-      const shown = LMS.forms.showErrors(form, err, { title: '#edTitle', category: '#edCategory', level: '#edLevel', price: '#edPrice', subtitle: '#edDesc' });
+      const shown = LMS.forms.showErrors(form, err, { title: '#edTitle', category: '#edCategory', level: '#edLevel', subtitle: '#edDesc' });
       const checklist = err.errors?.checklist ? `<br>${err.errors.checklist.map(LMS.esc).join('<br>')}` : '';
       LMS.ui.toast(LMS.esc(err.message) + checklist, err.status === 409 ? 'warning' : 'error', shown ? 'Check the form' : 'Not saved');
     } finally { LMS.ui.loading(btn, false); }
@@ -622,11 +621,11 @@ function questions() {
 
 /* ---- Analytics ---------------------------------------------------------------- */
 function analytics() {
-  // Phase 13: /instructor/analytics/?course=&months= (own courses only). Revenue = real payments only (none
-  // yet: $0, §4.9); simulated purchases are shown apart in the tile's tooltip, never added to revenue.
+  // Phase 13: /instructor/analytics/?course=&months= (own courses only). Every course is free (U137): the
+  // fourth tile shows certificates issued instead of revenue.
   const $ = (id) => document.getElementById(id);
   const courseSel = $('anCourse'), rangeSel = $('anRange');
-  ['kEnroll', 'kCompletion', 'kWatch', 'kRevenue'].forEach(id => { $(id).textContent = '—'; });
+  ['kEnroll', 'kCompletion', 'kWatch', 'kCertificates'].forEach(id => { $(id).textContent = '—'; });
   let coursesLoaded = false;
   const draw = (d) => {
     if (!coursesLoaded) {
@@ -636,8 +635,7 @@ function analytics() {
     $('kEnroll').textContent = LMS.fmt(d.newEnrollments);
     $('kCompletion').textContent = `${d.completionRate}%`;
     $('kWatch').textContent = d.avgWatchMinutes == null ? '—' : d.avgWatchMinutes >= 60 ? `${Math.floor(d.avgWatchMinutes / 60)}h ${d.avgWatchMinutes % 60}m` : `${d.avgWatchMinutes}m`;
-    $('kRevenue').textContent = '$' + LMS.fmtK(d.revenue);
-    $('kRevenue').title = `Real revenue from payments. Simulated purchases (not revenue): ${LMS.config.currency}${LMS.fmt(d.simulatedSales)} in ${d.simulatedSalesCount} enrollment${d.simulatedSalesCount === 1 ? '' : 's'}.`;
+    $('kCertificates').textContent = LMS.fmt(d.certificatesIssued);
     LMS.charts.line($('anEnroll'), { labels: d.enrollmentsPerMonth.map(m => LMS.fmtDate(m.month, { month: 'short' })), values: d.enrollmentsPerMonth.map(m => m.count), unit: ' students' });
     const comp = $('anCompletion');
     if (d.completionByCourse.length) LMS.charts.hbars(comp, d.completionByCourse.map(c => ({ label: c.title.split(/[:&]/)[0].trim(), value: c.completion })), { format: v => v + '%' });

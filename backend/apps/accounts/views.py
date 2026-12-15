@@ -29,11 +29,11 @@ from .models import UserPreferences
 from .serializers import (
     DeleteAccountSerializer, EmailChangeSerializer, EmailConfirmSerializer, ForgotPasswordSerializer, LoginSerializer,
     PasswordChangeSerializer, PreferencesSerializer, ProfileUpdateSerializer, RegisterSerializer, ResetPasswordSerializer,
-    UserSerializer, validate_new_password,
+    UserSerializer, VerificationResendSerializer, validate_new_password,
 )
 from .throttles import (
     EmailConfirmIPThrottle, ForgotEmailBurstThrottle, ForgotEmailSustainedThrottle, LoginEmailThrottle, LoginIPThrottle,
-    PasswordResetIPThrottle, RegisterIPThrottle,
+    PasswordResetIPThrottle, RegisterIPThrottle, VerificationResendEmailThrottle, VerificationResendIPThrottle,
 )
 
 csrf_protected = method_decorator(csrf_protect, name="dispatch")
@@ -53,7 +53,8 @@ LoginSchema = inline_serializer("LoginResult", {"user": UserSerializer(), "redir
 
 
 def error_response(exc: services.AuthError):
-    return Response({"detail": exc.message, "errors": {}}, status=exc.status)
+    # "code" lets a page react to the kind of failure (e.g. link_expired, email_unverified); detail is for people.
+    return Response({"detail": exc.message, "code": exc.code, "errors": {}}, status=exc.status)
 
 
 @no_cache
@@ -138,26 +139,27 @@ class RegisterView(APIView):
         except services.AuthError as exc:
             return error_response(exc)
 
-        if user.status == user.Status.ACTIVE and services_profile.verification_required(user):
-            return Response({  # Phase 14: "Require email verification" is on — confirm first, then sign in
-                "detail": f"Your account has been created. Open the link we sent to {user.email} to confirm it, then sign in.",
-                "user": None,
-                "redirect_to": frontend.LOGIN_PAGE,
-                "verification_sent": True,
-            }, status=status.HTTP_201_CREATED)
-        if user.status == user.Status.ACTIVE:  # students: signed in straight away
-            services.start_session(request, user, remember=True)
+        # user is None: the address already has an account (U127). The answer below is then exactly the one a new
+        # account with this role would get, so the form never reveals who is registered.
+        verify = get_platform_settings().require_email_verification
+        applying = data["role"] == "instructor" and (user.status == user.Status.PENDING if user else
+                                                     get_platform_settings().instructor_approval_required)
+        if user is not None and user.status == user.Status.ACTIVE and not services_profile.verification_required(user):
+            services.start_session(request, user, remember=True)  # verification switched off: signed in straight away
             return Response({
                 "detail": "Your account has been created.",
                 "user": UserSerializer(user).data,
                 "redirect_to": frontend.ROLE_DASHBOARDS[user.role],
             }, status=status.HTTP_201_CREATED)
-
-        return Response({  # instructors: wait for approval, no session
-            "detail": "Your instructor application has been submitted. You can sign in once an administrator approves it.",
-            "user": None,
-            "redirect_to": frontend.LOGIN_PAGE,
-        }, status=status.HTTP_201_CREATED)
+        address = data["email"]
+        confirm = f"We sent a confirmation link to {address}: open it to confirm your email address." if verify else ""
+        if applying:  # confirming the email never approves an instructor: an administrator still decides
+            detail = " ".join(filter(None, ["Your instructor application has been submitted.", confirm,
+                                            "You can sign in once an administrator approves your application."]))
+        else:
+            detail = f"Your account has been created. {confirm} Then sign in."
+        return Response({"detail": detail, "user": None, "redirect_to": frontend.LOGIN_PAGE,
+                         "verification_sent": verify}, status=status.HTTP_201_CREATED)
 
 
 @no_cache
@@ -280,10 +282,30 @@ class EmailConfirmView(APIView):
             outcome = services_profile.confirm_email(serializer.validated_data["token"], request=request)
         except services.AuthError as exc:
             return error_response(exc)
-        detail = {"verified": "Your email address is confirmed. Thank you!",
+        detail = {"verified": "Your email address is confirmed. You can now sign in.",
                   "changed": f"Your email address is now {outcome['email']}. Use it to sign in from now on.",
-                  "already_confirmed": "This email address was already confirmed."}[outcome["result"]]
+                  "already_confirmed": "This link has already been used: your email address is confirmed. "
+                                       "You can sign in."}[outcome["result"]]
         return Response({**outcome, "detail": detail})
+
+
+@no_cache
+@csrf_protected
+class VerificationResendView(APIView):
+    """POST {email}: a new confirmation link for an account that can't sign in yet (U127). No sign-in needed;
+    the answer is the same whether or not the account exists, and both the IP and the address are rate-limited."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [VerificationResendIPThrottle, VerificationResendEmailThrottle]
+
+    @extend_schema(operation_id="auth_email_verification_resend", request=VerificationResendSerializer,
+                   responses=DetailSchema)
+    def post(self, request):
+        serializer = VerificationResendSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services_profile.request_verification_resend(serializer.validated_data["email"], request=request)
+        return Response({"detail": services_profile.RESEND_RESPONSE})
 
 
 @no_cache

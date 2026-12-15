@@ -2,8 +2,8 @@
 
 The demo student's courses follow js/data.js `enrollments` (progress is produced by really
 completing lessons, so the percentages are computed, not typed in). Other demo students get a few
-enrollments so course student counts are real numbers. Paid courses get simulated purchases
-(never revenue). Idempotent: re-running changes nothing that already exists.
+enrollments so course student counts are real numbers. Every course is free (U137): enrollments
+go through the normal free enrollment. Idempotent: re-running changes nothing that already exists.
 """
 from datetime import timedelta
 

@@ -4,10 +4,12 @@ from io import StringIO
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase
 
 from apps.accounts.models import InstructorProfile, PasswordResetCode, UserPreferences
+from apps.accounts.tests.test_auth_api import BrowserClient
 
 User = get_user_model()
 PASSWORD = "Str0ng-Passw0rd!"
@@ -34,22 +36,42 @@ class DjangoAdminTests(TestCase):
             "amina@edunova.so", PASSWORD, first_name="Amina", last_name="Yusuf", role=User.Role.INSTRUCTOR
         )
         self.student = User.objects.create_user("student@mail.so", PASSWORD, first_name="Abdirahman", last_name="Ali")
+        User.objects.update(email_verified=True)  # fixture users are existing, confirmed accounts (U127)
+        cache.clear()  # throttle + lockout counters
 
-    def test_admin_login_with_email(self):
-        response = self.client.post(
-            "/django-admin/login/?next=/django-admin/",
-            {"username": "ADMIN@edunova.so", "password": PASSWORD, "next": "/django-admin/"},
-        )
-        self.assertRedirects(response, "/django-admin/")
-        self.assertEqual(self.client.get("/django-admin/").status_code, 200)
+    def test_django_admin_form_checks_no_password_and_points_to_the_lms_sign_in(self):
+        """U130: Django's own login form had no throttle, lockout or audit record. It now never checks a password."""
+        for _ in range(12):  # more than the lockout threshold: no attempt is ever evaluated here
+            response = self.client.post("/django-admin/login/?next=/django-admin/",
+                                        {"username": "ADMIN@edunova.so", "password": PASSWORD, "next": "/django-admin/"})
+            self.assertRedirects(response, "/login.html?next=/django-admin/", fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)  # the right password did not sign anyone in
+        self.assertEqual(self.client.get("/django-admin/").status_code, 302)
+
+    def test_staff_admin_signs_in_on_the_lms_page_and_returns_to_the_back_office(self):
+        client = BrowserClient()
+        response = client.login_api("ADMIN@edunova.so", next="/django-admin/")
+        self.assertEqual((response.status_code, response.json()["redirectTo"]), (200, "/django-admin/"))
+        self.assertEqual(client.get("/django-admin/").status_code, 200)
+        self.assertRedirects(client.get("/django-admin/login/"), "/django-admin/", fetch_redirect_response=False)
+
+    def test_back_office_sign_in_is_covered_by_the_lms_lockout(self):
+        client = BrowserClient()
+        codes = [client.login_api("admin@edunova.so", password=f"Wrong-Passw0rd-{i}!").status_code for i in range(6)]
+        self.assertEqual(codes[-1], 429)
+        self.assertEqual(client.login_api("admin@edunova.so").status_code, 429)  # locked, even with the right password
 
     def test_non_staff_cannot_use_admin(self):
         self.client.force_login(self.student)
         response = self.client.get("/django-admin/accounts/user/")
         self.assertEqual(response.status_code, 302)
         self.assertIn("/django-admin/login/", response["Location"])
-        login = self.client.post("/django-admin/login/", {"username": "student@mail.so", "password": PASSWORD})
-        self.assertEqual(login.status_code, 200)  # form re-rendered with an error, no access
+        self.assertRedirects(self.client.get("/django-admin/login/"), "/student/dashboard.html", fetch_redirect_response=False)
+        # A non-staff account signing in with ?next=/django-admin/ goes to its own dashboard, never the back office.
+        for user in (self.student, User.objects.create_user("lms.admin@edunova.so", PASSWORD, role=User.Role.ADMIN)):
+            with self.subTest(user=user.email):
+                response = BrowserClient().login_api(user.email, next="/django-admin/")
+                self.assertEqual(response.json()["redirectTo"], f"/{user.role}/dashboard.html")
 
     def test_registered_model_pages_render(self):
         self.client.force_login(self.admin)

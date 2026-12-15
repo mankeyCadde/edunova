@@ -10,7 +10,7 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
 
     readonly_fields = ("require_two_factor_for_staff", "created_at", "updated_at")
     fieldsets = (
-        ("General", {"fields": ("site_name", "support_email", "default_language", "timezone", "currency", "logo", "seo_description")}),
+        ("General", {"fields": ("site_name", "support_email", "default_language", "timezone", "logo", "seo_description")}),
         ("Registration & roles", {"fields": ("allow_student_signups", "require_email_verification",
                                              "instructor_approval_required", "allowed_email_domains")}),
         ("Learning", {"fields": ("course_approval_required", "auto_issue_certificates", "default_pass_mark",

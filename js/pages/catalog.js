@@ -27,7 +27,6 @@ document.addEventListener('DOMContentLoaded', () => {
       search: search.value.trim(),
       category: checked('category'),
       level: checked('level'),
-      price: checked('price')[0],
       minRating: rating && rating !== '0' ? rating : '',
       sort: sort.value,
       page,
@@ -40,7 +39,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (search.value.trim()) items.push({ label: `“${LMS.esc(search.value.trim())}”`, clear: () => { search.value = ''; } });
     checked('category').forEach(id => items.push({ label: LMS.esc(categoryName(id)), clear: () => { document.getElementById('cat-' + id).checked = false; } }));
     checked('level').forEach(l => items.push({ label: LMS.esc(l), clear: () => { document.querySelector(`input[name="level"][value="${l}"]`).checked = false; } }));
-    const p = checked('price')[0]; if (p !== 'all') items.push({ label: p === 'free' ? 'Free' : 'Paid', clear: () => { document.getElementById('pr-all').checked = true; } });
     const r = checked('rating')[0]; if (r !== '0') items.push({ label: `${LMS.esc(r)}+ stars`, clear: () => { document.getElementById('rt-0').checked = true; } });
     chips.innerHTML = items.map((it, i) => `<span class="active-filter">${it.label}<button data-chip="${i}" aria-label="Remove filter"><i class="bi bi-x"></i></button></span>`).join('');
     chips.onclick = (e) => { const b = e.target.closest('[data-chip]'); if (!b) return; items[+b.dataset.chip].clear(); page = 1; load(); };
@@ -83,7 +81,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function clearAll() {
     search.value = '';
     document.querySelectorAll('input[name="category"], input[name="level"]').forEach(i => { i.checked = false; });
-    document.getElementById('pr-all').checked = true;
     document.getElementById('rt-0').checked = true;
     page = 1; load();
   }

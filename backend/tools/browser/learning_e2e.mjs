@@ -61,28 +61,26 @@ try {
   await page.waitFor(`document.getElementById('enrollBtn')?.innerText.includes('Continue learning')`, 8000).catch(() => {});
   check('student: enrolled course shows "Continue learning"', (await text('#enrollBtn')).includes('Continue learning'), await text('#enrollBtn'));
 
-  // ---------------- Paid course: simulated purchase ----------------
+  // ---------------- Free enrollment, one click (U137: every course is free) ----------------
+  // (paidId is a course that had a price before U137; it is free now like every other course)
   let e0 = page.consoleErrors.length;
-  const paid = (await api('GET', `/courses/${paidId}/`)).data;
   await page.goto(`${base}/course-details.html?id=${paidId}`, { settle: 1500 });
   await page.waitFor(`document.getElementById('enrollBtn')`);
-  check('paid: shows "Enroll now" and the real price', (await text('#enrollBtn')).includes('Enroll now') && (await text('#enrollCard')).includes(`$${paid.price}`));
+  check('free: shows "Enroll now" and "Free", no price or currency', (await text('#enrollBtn')).includes('Enroll now') && (await text('#enrollCard')).includes('Free')
+    && !/[$€£]/.test(await text('#enrollCard')), (await text('#enrollCard')).replace(/\s+/g, ' ').slice(0, 120));
   await click('#enrollBtn');
-  await page.waitFor(`document.querySelector('.modal.show [data-confirm]')`);
-  const modalText = await text('.modal.show');
-  check('paid: confirmation explains the simulated purchase (no payment)', modalText.includes('Simulated purchase') && modalText.includes('no money is charged') && modalText.includes(`$${paid.price}`), modalText.replace(/\s+/g, ' '));
-  await confirmModal();
   await page.waitFor(`location.pathname === '/student/learning.html'`, 10000);
+  check('free: no purchase or confirmation dialog', !(await ev(`!!document.querySelector('.modal.show')`)));
   const learnPaid = (await api('GET', `/learn/courses/${paidId}/`)).data;
   const firstPaid = learnPaid.curriculum[0].lessons[0];
   await waitLesson(firstPaid.title);
-  check('paid: enrolled and taken to the first lesson', learnPaid.enrollment.accessType === 'simulated' && (await ev('location.search')).includes(`course=${paidId}`));
-  check('paid: progress starts at 0%', (await text('#progressPct')) === '0%' && (await text('#progressText')).startsWith('0 of '), await text('#progressText'));
+  check('free: enrolled and taken straight to the first lesson', learnPaid.enrollment.accessType === 'free' && (await ev('location.search')).includes(`course=${paidId}`));
+  check('free: progress starts at 0%', (await text('#progressPct')) === '0%' && (await text('#progressText')).startsWith('0 of '), await text('#progressText'));
   const again = await api('POST', `/learn/courses/${paidId}/enroll/`, {});
-  check('paid: a second enrollment is refused (409)', again.status === 409, again.status);
-  check('paid: no unexpected console errors', unexpected(e0).length === 0, unexpected(e0).join(' | '));
+  check('free: a second enrollment is refused (409)', again.status === 409, again.status);
+  check('free: no unexpected console errors', unexpected(e0).length === 0, unexpected(e0).join(' | '));
 
-  // ---------------- Free course: no confirmation ----------------
+  // ---------------- A second free course ----------------
   await page.goto(`${base}/course-details.html?id=${freeId}`, { settle: 1500 });
   await page.waitFor(`document.getElementById('enrollBtn')`);
   await click('#enrollBtn');

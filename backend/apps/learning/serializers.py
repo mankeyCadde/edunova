@@ -36,11 +36,6 @@ class EnrollmentSerializer(serializers.ModelSerializer):
         return enrollment.course.status in ACCESSIBLE_STATUSES
 
 
-class EnrollInput(serializers.Serializer):
-    expected_price = serializers.DecimalField(max_digits=6, decimal_places=2, required=False, allow_null=True,
-                                              help_text="The price the page showed; must equal the current price.")
-
-
 class ProgressInput(serializers.Serializer):
     position_seconds = serializers.IntegerField(required=False, min_value=0, max_value=NOTE_MAX_SECONDS)
     watched_seconds = serializers.IntegerField(required=False, min_value=0, max_value=3600, default=0)
